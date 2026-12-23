@@ -2,17 +2,57 @@ $ErrorActionPreference = 'Stop'
 function Check-Exit([string]$operation) {
   if ($LASTEXITCODE -ne 0) { throw "$operation falhou: $LASTEXITCODE" }
 }
-$root = 'C:\aira-ci'
-$src = Join-Path $root 'gecko'
 $kit = $env:GITHUB_WORKSPACE
 if (!$env:AIRA_REVISION -or $env:AIRA_REVISION -notmatch '^[a-f0-9]{40}$') {
   throw 'Revisão upstream inválida ou não validada.'
 }
-if ((Get-PSDrive C).Free -lt 40GB) {
-  throw 'O runner não tem os 40 GB livres mínimos documentados pela Mozilla. Nenhum build será iniciado.'
+# This script may only reclaim tool caches in an ephemeral hosted runner.
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+  throw 'Execução permitida exclusivamente em VM descartável hospedada pelo GitHub.'
 }
+function Get-BuildVolumes {
+  @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' |
+    Where-Object { $_.DeviceID -match '^[A-Z]:$' } |
+    Sort-Object FreeSpace -Descending)
+}
+function Show-BuildVolumes {
+  Get-BuildVolumes | Select-Object DeviceID,@{n='FreeGiB';e={[math]::Round($_.FreeSpace/1GB,2)}},@{n='SizeGiB';e={[math]::Round($_.Size/1GB,2)}} | Format-Table -AutoSize
+}
+Show-BuildVolumes
+# Never remove Windows, Visual Studio, security software, Python, Node, Rust,
+# Git, user profiles or arbitrary directories. Only unrelated preinstalled SDKs.
+$disposableCaches = @(
+  'C:\Android\android-sdk',
+  'C:\Program Files (x86)\Android\android-sdk',
+  'C:\hostedtoolcache\windows\Ruby',
+  'C:\hostedtoolcache\windows\Go',
+  'C:\hostedtoolcache\windows\PyPy'
+)
+foreach ($cache in $disposableCaches) {
+  $volumes = Get-BuildVolumes
+  if ($volumes.Count -gt 0 -and $volumes[0].FreeSpace -ge 40GB) { break }
+  if (Test-Path -LiteralPath $cache -PathType Container) {
+    $item = Get-Item -LiteralPath $cache -Force
+    if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
+    Write-Host "Liberando cache de SDK não utilizado: $cache"
+    try { Remove-Item -LiteralPath $cache -Recurse -Force -ErrorAction Stop }
+    catch { Write-Warning "Cache não removido: $_" }
+    Show-BuildVolumes
+  }
+}
+$volumes = Get-BuildVolumes
+$best = $volumes | Where-Object { $_.FreeSpace -ge 40GB } | Select-Object -First 1
+if (!$best) { throw 'Nenhum disco tem 40 GB livres após verificação dos caches opcionais. Build cancelado sem contratar recursos.' }
+if ((Get-PSDrive C).Free -lt 4GB) { throw 'Disco C insuficiente para MozillaBuild.' }
+$root = Join-Path ($best.DeviceID + '\') 'aira-ci'
+$src = Join-Path $root 'gecko'
+Write-Host "Volume de compilação selecionado: $root"
 if (Test-Path $root) { throw 'Pasta de build inesperadamente existente.' }
 New-Item -ItemType Directory -Path $root | Out-Null
+$env:MOZBUILD_STATE_PATH = Join-Path $root 'mozbuild-state'
+$env:TEMP = Join-Path $root 'temp'
+$env:TMP = $env:TEMP
+New-Item -ItemType Directory -Path $env:TEMP,$env:MOZBUILD_STATE_PATH | Out-Null
 $installer = Join-Path $root 'MozillaBuildSetup.exe'
 Invoke-WebRequest -Uri 'https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe' -OutFile $installer
 Get-FileHash -Algorithm SHA256 $installer | Format-List

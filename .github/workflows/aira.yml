@@ -57,7 +57,7 @@ jobs:
     if: >-
       github.event.repository.visibility == 'public' &&
       ((github.event_name == 'workflow_dispatch' && inputs.mode == 'build') ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'AIRA_BUILD_PILOT_20261223_1'))
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'AIRA_BUILD_PILOT_20261223_2'))
     runs-on: windows-2025
     timeout-minutes: 350
     steps:
@@ -76,6 +76,7 @@ jobs:
           name: diagnostico-windows
           path: |
             C:/aira-ci/gecko/aira-*.log
+            D:/aira-ci/gecko/aira-*.log
             ci/aira-bootstrap.log
           if-no-files-found: ignore
           retention-days: 2
