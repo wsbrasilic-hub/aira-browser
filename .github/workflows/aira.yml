@@ -1,0 +1,84 @@
+name: Áira — CI Windows (piloto)
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/aira.yml"
+      - "ci/**"
+      - "home/**"
+      - "assets/**"
+      - "tests/**"
+      - "*.py"
+      - "*.sh"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check = validar fonte real; build = compilar piloto Windows"
+        type: choice
+        options: [check, build]
+        default: check
+permissions:
+  contents: read
+concurrency:
+  group: aira-pilot-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  preflight:
+    name: Validação do código upstream
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      revision: ${{ steps.source.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Testes do kit
+        run: |
+          python3 -m unittest discover -s tests -p 'test_*.py'
+          node --test tests/*.test.mjs
+      - name: Testar integração na fonte oficial
+        id: source
+        run: |
+          bash ci/check-source.sh "$RUNNER_TEMP/aira-gecko"
+          echo "revision=$(git -C "$RUNNER_TEMP/aira-gecko" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Guardar diagnóstico da fonte
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostico-fonte
+          path: ${{ runner.temp }}/aira-gecko/aira-build-manifest.json
+          if-no-files-found: ignore
+          retention-days: 2
+  windows:
+    name: Compilar Windows x64 — experimental
+    needs: preflight
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'build' && github.event.repository.visibility == 'public'
+    runs-on: windows-2025
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build oficial e empacotamento
+        shell: pwsh
+        env:
+          AIRA_REVISION: ${{ needs.preflight.outputs.revision }}
+        run: ./ci/build.ps1
+      - name: Guardar logs de compilação
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostico-windows
+          path: |
+            C:/aira-ci/gecko/aira-*.log
+            ci/aira-bootstrap.log
+          if-no-files-found: ignore
+          retention-days: 2
+      - name: Disponibilizar piloto unsigned (não é release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aira-Windows-x64-PILOTO-NAO-PRODUCAO
+          path: pilot-output/
+          if-no-files-found: error
+          retention-days: 2

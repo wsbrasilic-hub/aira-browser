@@ -1,0 +1,48 @@
+import importlib.util, pathlib, tempfile, unittest
+SPEC=importlib.util.spec_from_file_location("prepare",pathlib.Path(__file__).resolve().parents[1]/"prepare.py")
+p=importlib.util.module_from_spec(SPEC);SPEC.loader.exec_module(p)
+class Overlay(unittest.TestCase):
+ def setUp(self):
+  self.tmp=tempfile.TemporaryDirectory();self.root=pathlib.Path(self.tmp.name)
+  data={
+   "browser/moz.configure":'imply_option("MOZ_APP_VENDOR", "Mozilla")\nimply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")\n',
+   "browser/components/about/AboutRedirector.cpp":"static const RedirEntry kRedirMap[] = {\n};\n",
+   "browser/components/about/components.conf":"pages = [\n    'downloads',\n]\n",
+   "browser/base/jar.mn":"browser.jar:\n% content browser %content/browser/ contentaccessible=yes\n",
+   "browser/modules/AboutNewTab.sys.mjs":'const ABOUT_URL = "about:newtab";\nexport const AboutNewTab = {\n  get newTabURL() {\n    return this._newTabURL;\n  },\n};\n',
+   "browser/app/profile/firefox.js":'pref("browser.startup.homepage", "about:home");\n',
+   "browser/branding/unofficial/configure.sh":"MOZ_APP_DISPLAYNAME=Nightly\n",
+   "browser/branding/unofficial/branding.nsi":"\n".join(f'!define {k} "old"' for k in ["BrandFullNameInternal","BrandFullName","CompanyName","URLInfoAbout","HelpLink","Channel"]),
+   "browser/branding/unofficial/locales/en-US/brand.ftl":"\n".join(f'-{k} = Old' for k in ["brand-shorter-name","brand-short-name","brand-shortcut-name","brand-full-name","brand-product-name","vendor-short-name"]),
+   "browser/branding/unofficial/locales/en-US/brand.properties":"brandShortName=Old\nbrandFullName=Old\nvendorShortName=Old\n",
+   "browser/branding/unofficial/firefox.ico":"fixture"}
+  for name,value in data.items():
+   target=self.root/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_text(value)
+ def tearDown(self):self.tmp.cleanup()
+ def test_native_no_privilege(self):
+  changes=p.changes(self.root,"clean")
+  route=changes["browser/components/about/AboutRedirector.cpp"].decode()
+  self.assertIn("URI_SAFE_FOR_UNTRUSTED_CONTENT",route);self.assertIn("URI_MUST_LOAD_IN_CHILD",route)
+  self.assertNotIn("IS_SECURE_CHROME_UI",route);self.assertNotIn("URI_CAN_LOAD_IN_PRIVILEGEDABOUT_PROCESS",route)
+  self.assertIn(b"chrome://browser/content/aira/app.mjs",changes["browser/base/content/aira/index.html"])
+  self.assertIn(b"about:aira",changes["browser/app/profile/firefox.js"])
+ def test_brand_separate(self):
+  c=p.changes(self.root,"clean")
+  self.assertIn(b"WS Brasil IC",c["browser/moz.configure"]);self.assertIn(p.ID.encode(),c["browser/moz.configure"])
+  self.assertIn(b"--with-app-name=aira",c["mozconfig.aira"])
+  self.assertIn(b"Aira Browser",c["browser/branding/aira/configure.sh"])
+  self.assertEqual(c["browser/branding/aira/firefox.ico"][:4],b"\x00\x00\x01\x00")
+ def test_clean_has_no_personal_defaults(self):
+  c=p.changes(self.root,"clean")["browser/base/content/aira/edition.mjs"]
+  self.assertNotIn(b"PRIVATE_TEST_NAME",c);self.assertNotIn(b"private-example.invalid",c)
+ def test_reject_unknown_version(self):
+  file=self.root/"browser/modules/AboutNewTab.sys.mjs";file.write_text("new architecture")
+  with self.assertRaises(p.Incompatible):p.changes(self.root,"clean")
+  self.assertFalse((self.root/"browser/base/content/aira").exists())
+ def test_no_extension_flags(self):
+  c=p.changes(self.root,"clean")
+  self.assertNotIn(b"--disable-sandbox",c["mozconfig.aira"]);self.assertNotIn(b"artifact",c["mozconfig.aira"].split(b"\n",1)[1]);self.assertNotIn(b"load-extension",c["mozconfig.aira"])
+ def test_no_overwrite(self):
+  (self.root/"mozconfig.aira").write_text("existing")
+  with self.assertRaises(p.Incompatible):p.changes(self.root,"clean")
+if __name__=="__main__":unittest.main()

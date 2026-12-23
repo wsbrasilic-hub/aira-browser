@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Generate Áira's native source modifications in a dedicated Firefox clone.
+No installed browser, process, registry or profile is read or modified."""
+import argparse, json, re, shutil, subprocess, sys, hashlib
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ID = "{eb8d92e2-8799-4916-9c83-972ee80dac4e}"
+MARK = "AIRA_NATIVE_8"
+class Incompatible(RuntimeError): pass
+
+def unique_replace(s, old, new, name):
+    count = s.count(old)
+    if count != 1:
+        raise Incompatible(f"{name}: expected 1 marker, found {count}. No changes applied.")
+    return s.replace(old, new, 1)
+
+def regex_one(s, pat, new, name):
+    out, n = re.subn(pat, new, s, flags=re.M)
+    if n != 1:
+        raise Incompatible(f"{name}: expected 1 marker, found {n}. No changes applied.")
+    return out
+
+def native_html(s):
+    # Explicit packaged resource URLs, since the document URL is about:aira.
+    s = re.sub(r'(?<=["\'])((?:aira\.png|style\.css|app\.mjs))(?=["\'])',r'chrome://browser/content/aira/\1',s)
+    return unique_replace(s,'href="./index.html"','href="about:aira"',"home link")
+
+def changes(src, edition):
+    edits = {}
+    def edit(rel, function):
+        p = src / rel
+        if not p.is_file():
+            raise Incompatible(f"Required file unavailable: {rel}.")
+        edits[rel] = function(p.read_text(encoding="utf-8")).encode("utf-8")
+    def add(rel, data):
+        if (src/rel).exists(): raise Incompatible(f"Already exists: {rel}.")
+        edits[rel] = data
+
+    # Identity separation: vendor, app ID and (mozconfig) app name.
+    def config(s):
+        s=regex_one(s,r'(?m)^([ \t]*imply_option\("MOZ_APP_VENDOR",\s*)"Mozilla"(\))',r'\g<1>"WS Brasil IC"\2',"vendor")
+        return regex_one(s,r'(?m)^([ \t]*imply_option\("MOZ_APP_ID",\s*)"\{ec8030f7-c20a-464f-9b0e-13a3a9e97384\}"(\))',lambda m:m[1]+'"'+ID+'"'+m[2],"App ID")
+    edit("browser/moz.configure",config)
+
+    # Register a separate unprivileged about page using Firefox's own redirector.
+    # No bridges to credentials, extension APIs, or browser chrome privileges.
+    entry = """static const RedirEntry kRedirMap[] = {
+    // AIRA_NATIVE_8: ordinary content process, no chrome/system principal.
+    {"aira", "chrome://browser/content/aira/index.html",
+     nsIAboutModule::URI_SAFE_FOR_UNTRUSTED_CONTENT |
+     nsIAboutModule::URI_MUST_LOAD_IN_CHILD | nsIAboutModule::ALLOW_SCRIPT},"""
+    edit("browser/components/about/AboutRedirector.cpp",
+         lambda s:unique_replace(s,"static const RedirEntry kRedirMap[] = {",entry,"about redirect"))
+    edit("browser/components/about/components.conf",
+         lambda s:regex_one(s,r"(?m)^(pages\s*=\s*\[)\s*$",r"\1\n    'aira',","about registration"))
+    def jar(s):
+        entries="\n".join(f"  content/browser/aira/{n} (content/aira/{n})" for n in ("index.html","style.css","app.mjs","model.mjs","edition.mjs","aira.png"))
+        return regex_one(s,r"(?m)^(browser\.jar:)\s*$",lambda m:m[1]+"\n"+entries+"\n","jar packaging")
+    edit("browser/base/jar.mn",jar)
+    for n in ("index.html","style.css","app.mjs","model.mjs","aira.png"):
+        data=(HERE/"home"/n).read_bytes()
+        if n=="index.html": data=native_html(data.decode()).encode()
+        add("browser/base/content/aira/"+n,data)
+    add("browser/base/content/aira/edition.mjs",(HERE/"assets"/f"edition-{edition}.mjs").read_bytes())
+    # Keep original AboutNewTab logic, only change the default URL returned when
+    # the user has not explicitly overridden it. Preserve original reset/notify.
+    # This targets current Firefox's verified getter; other revisions stop.
+    def newtab(s):
+        pattern=r"(?m)^(\s*get newTabURL\(\)\s*\{)\s*return this\._newTabURL;\s*\},"
+        return regex_one(s,pattern,lambda m:m[1]+'\n    // AIRA_NATIVE_8: preserve explicit overrides and blank tabs.\n    if (!this._newTabURLOverridden && this._newTabURL === ABOUT_URL && Services.prefs.getBoolPref("browser.newtabpage.enabled", true)) {\n      return "about:aira";\n    }\n    return this._newTabURL;\n  },',"new tab getter")
+    edit("browser/modules/AboutNewTab.sys.mjs",newtab)
+    edit("browser/app/profile/firefox.js",lambda s:regex_one(s,r'^(\s*pref\("browser\.startup\.homepage",\s*)"about:home"(\);)',r'\g<1>"about:aira"\2',"homepage"))
+    # Copy the upstream unofficial branding build scaffolding. All content is
+    # derived from the source clone; copyright/license notices are preserved.
+    branding=src/"browser/branding/unofficial"
+    if not branding.is_dir() or (src/"browser/branding/aira").exists():
+        raise Incompatible("Cannot create a fresh custom branding directory.")
+    brand_files={p.relative_to(branding).as_posix():p.read_bytes() for p in branding.rglob("*") if p.is_file()}
+    for rel in ("configure.sh","branding.nsi","locales/en-US/brand.ftl","locales/en-US/brand.properties"):
+        if rel not in brand_files: raise Incompatible(f"Missing branding file: {rel}")
+    def brand(rel,fn):brand_files[rel]=fn(brand_files[rel].decode("utf-8")).encode("utf-8")
+    brand("configure.sh",lambda s:regex_one(s,r"^MOZ_APP_DISPLAYNAME=.*$", 'MOZ_APP_DISPLAYNAME="Aira Browser"',"display name"))
+    def ftl(s):
+        terms={"brand-shorter-name":"Áira","brand-short-name":"Áira","brand-shortcut-name":"Áira Browser","brand-full-name":"Áira Browser","brand-product-name":"Áira Browser","vendor-short-name":"WS Brasil IC"}
+        for k,v in terms.items():s=regex_one(s,rf"^-{k}\s*=.*$",f"-{k} = {v}",k)
+        return s
+    brand("locales/en-US/brand.ftl",ftl)
+    def properties(s):
+        terms={"brandShortName":"Aira","brandFullName":"Aira Browser","vendorShortName":"WS Brasil IC","brandShorterName":"Aira"}
+        for k,v in terms.items():
+            if re.search(rf"^{k}\s*=",s,re.M):s=regex_one(s,rf"^{k}\s*=.*$",f"{k}={v}",k)
+        return s
+    brand("locales/en-US/brand.properties",properties)
+    def nsis(s):
+        for k,v in {"BrandFullNameInternal":"Aira Browser","BrandFullName":"Aira Browser","CompanyName":"WS Brasil IC","URLInfoAbout":"https://wsbrasilic.com.br","HelpLink":"https://wsbrasilic.com.br","Channel":"aira-dev"}.items():
+            s=regex_one(s,rf"^!define {k}\s+.*$",f'!define {k} "{v}"',k)
+        return s
+    brand("branding.nsi",nsis)
+    # Replace known visible Windows branding resources; leave upstream
+    # platform-specific scaffolding/credits alone.
+    for p in (HERE/"assets/branding").rglob("*"):
+        if p.is_file():
+            n=p.relative_to(HERE/"assets/branding").as_posix()
+            if n in brand_files:brand_files[n]=p.read_bytes()
+    for rel,data in brand_files.items():add("browser/branding/aira/"+rel,data)
+    # Do not use Mozilla update service or maintenance tasks for a different
+    # product. This developer-only build MUST NOT be a production release
+    # before our own signed update chain exists.
+    cfg = """# AIRA_NATIVE_8 — full native Windows build (not artifact mode)
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-aira
+ac_add_options --enable-application=browser
+ac_add_options --with-branding=browser/branding/aira
+ac_add_options --with-app-name=aira
+ac_add_options --with-app-basename=Aira
+ac_add_options --disable-updater
+ac_add_options --disable-maintenance-service
+ac_add_options --disable-default-browser-agent
+ac_add_options --enable-update-channel=aira-dev
+export MOZ_APP_REMOTINGNAME=aira
+"""
+    add("mozconfig.aira",cfg.encode())
+    return edits
+
+def apply(src,edition,dry=False):
+    src=src.resolve()
+    if not (src/"mach").is_file():raise Incompatible("Select a separate official Firefox source checkout, not an installed browser.")
+    git=subprocess.run(["git","-C",str(src),"rev-parse","--show-toplevel"],capture_output=True,text=True,check=True)
+    if Path(git.stdout.strip()).resolve()!=src:raise Incompatible("Select the exact root of a separate Git clone.")
+    status=subprocess.check_output(["git","-C",str(src),"status","--porcelain"],text=True)
+    if status.strip():raise Incompatible("Source tree is not clean. Use a dedicated fresh clone; nothing was modified.")
+    rev=subprocess.check_output(["git","-C",str(src),"rev-parse","HEAD"],text=True).strip()
+    edits=changes(src,edition)
+    print(f"Revision {rev}; edition {edition}; {len(edits)} source files prepared")
+    if dry:return
+    originals={}
+    try:
+        for rel,data in edits.items():
+            p=src/rel; originals[p]=p.read_bytes() if p.is_file() else None
+            p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data)
+        report={"revision":rev,"edition":edition,"files":{k:hashlib.sha256(v).hexdigest() for k,v in edits.items()}}
+        (src/"aira-build-manifest.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
+    except BaseException:
+        for p,b in reversed(list(originals.items())):
+            if b is None:p.unlink(missing_ok=True)
+            else:p.write_bytes(b)
+        raise
+    print("Native source overlay applied. Review 'git diff' and follow build instructions. No binary created.")
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument("source",type=Path);p.add_argument("--edition",choices=["clean"],default="clean");p.add_argument("--check",action="store_true")
+    a=p.parse_args()
+    try:apply(a.source,a.edition,a.check)
+    except (Incompatible,subprocess.CalledProcessError,OSError) as e:sys.exit(str(e))
