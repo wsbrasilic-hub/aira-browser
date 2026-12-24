@@ -30,6 +30,9 @@ class Overlay(unittest.TestCase):
   c=p.changes(self.root,"clean")
   self.assertIn(b"WS Brasil IC",c["browser/moz.configure"]);self.assertIn(p.ID.encode(),c["browser/moz.configure"])
   self.assertIn(b"--with-app-name=aira",c["mozconfig.aira"])
+  self.assertIn(b"--enable-bootstrap",c["mozconfig.aira"])
+  self.assertIn(b"--enable-stl-hardening",c["mozconfig.aira"])
+  self.assertNotIn(b"--disable-stl-hardening",c["mozconfig.aira"])
   self.assertIn(b"Aira Browser",c["browser/branding/aira/configure.sh"])
   self.assertEqual(c["browser/branding/aira/firefox.ico"][:4],b"\x00\x00\x01\x00")
  def test_clean_has_no_personal_defaults(self):

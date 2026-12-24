@@ -53,11 +53,11 @@ jobs:
   windows:
     name: Compilar Windows x64 — experimental
     needs: preflight
-    # Explicit one-time retry after fixing the shell launcher. Other builds are manual.
+    # Explicit one-time retry with revision-matched toolchains. Other builds are manual.
     if: >-
       github.event.repository.visibility == 'public' &&
       ((github.event_name == 'workflow_dispatch' && inputs.mode == 'build') ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'AIRA_BUILD_PILOT_20261224_3'))
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'AIRA_BUILD_PILOT_20261224_4'))
     runs-on: windows-2025
     timeout-minutes: 350
     steps:
@@ -69,15 +69,25 @@ jobs:
         env:
           AIRA_REVISION: ${{ needs.preflight.outputs.revision }}
         run: ./ci/build.ps1
+      - name: Reunir logs no diretório de artefatos
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path diagnostics -Force | Out-Null
+          foreach ($root in @('C:\aira-ci\gecko','D:\aira-ci\gecko')) {
+            if (Test-Path -LiteralPath $root) {
+              Get-ChildItem -LiteralPath $root -Filter 'aira-*.log' -File | Copy-Item -Destination diagnostics -Force
+            }
+          }
+          if (Test-Path -LiteralPath 'ci/aira-bootstrap.log') {
+            Copy-Item -LiteralPath 'ci/aira-bootstrap.log' -Destination diagnostics -Force
+          }
       - name: Guardar logs de compilação
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: diagnostico-windows
-          path: |
-            C:/aira-ci/gecko/aira-*.log
-            D:/aira-ci/gecko/aira-*.log
-            ci/aira-bootstrap.log
+          path: diagnostics/
           if-no-files-found: ignore
           retention-days: 2
       - name: Disponibilizar piloto unsigned (não é release)

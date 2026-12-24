@@ -110,6 +110,9 @@ def changes(src, edition):
     cfg = """# AIRA_NATIVE_8 — full native Windows build (not artifact mode)
 mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-aira
 ac_add_options --enable-application=browser
+# Explicitly request Mozilla's revision-matched toolchains in release/CI builds.
+ac_add_options --enable-bootstrap
+ac_add_options --enable-stl-hardening
 ac_add_options --with-branding=browser/branding/aira
 ac_add_options --with-app-name=aira
 ac_add_options --with-app-basename=Aira
