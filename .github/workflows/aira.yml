@@ -53,21 +53,50 @@ jobs:
   windows:
     name: Compilar Windows x64 — experimental
     needs: preflight
-    # Explicit one-time retry with external-developer toolchain bootstrap. Other builds are manual.
+    # Explicit one-time retry with memory safeguards. Other builds are manual.
     if: >-
       github.event.repository.visibility == 'public' &&
       ((github.event_name == 'workflow_dispatch' && inputs.mode == 'build') ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'AIRA_BUILD_PILOT_20261224_5'))
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'AIRA_BUILD_PILOT_20261224_6'))
     runs-on: windows-2025
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Conferir espaço para memória virtual
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Runner não descartável.' }
+          $disk = Get-PSDrive D
+          Write-Host ("Espaço livre D: {0:N1} GiB" -f ($disk.Free / 1GB))
+          if ($disk.Free -lt 100GB) { throw 'Espaço insuficiente para pagefile e build.' }
+      - name: Reservar memória virtual (32–48 GB)
+        # Pin the reviewed action revision; it adjusts the live pagefile without reboot.
+        uses: al-cheb/configure-pagefile-action@9b6da52fb72a3c6147c1aad2df22d8d905681adc
+        with:
+          minimum-size: 32GB
+          maximum-size: 48GB
+          disk-root: 'D:'
+      - name: Validar limite de memória antes de compilar
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          for ($i = 0; $i -lt 5; $i++) {
+            $memory = Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory
+            $limit = [double]$memory.CommitLimit
+            if ($limit -ge 40GB) { break }
+            Start-Sleep -Seconds 2
+          }
+          Get-CimInstance Win32_PageFileUsage | Format-Table Name,AllocatedBaseSize,CurrentUsage,PeakUsage
+          Write-Host ("Limite de memória comprometida: {0:N1} GiB" -f ($limit / 1GB))
+          if ($limit -lt 40GB) { throw 'Pagefile não forneceu o limite mínimo de memória.' }
       - name: Build oficial e empacotamento
         shell: pwsh
         env:
           AIRA_REVISION: ${{ needs.preflight.outputs.revision }}
+          AIRA_BUILD_JOBS: '2'
         run: ./ci/build.ps1
       - name: Reunir logs no diretório de artefatos
         if: always()

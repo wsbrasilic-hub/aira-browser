@@ -17,7 +17,13 @@ for rel,digest in r["files"].items():
 PY
 export MOZCONFIG="$(cygpath -w "$src/mozconfig.aira")"
 # A full compile is required for our own native executable and icon.
-./mach build 2>&1 | tee aira-build.log
+# Limit native and Cargo parallelism to avoid exhausting the Windows runner's
+# memory. Local developer builds may opt into a different positive job count.
+jobs="${AIRA_BUILD_JOBS:-2}"
+[[ "$jobs" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid AIRA_BUILD_JOBS: $jobs"; exit 1; }
+export CARGO_BUILD_JOBS="$jobs"
+echo "Compiling with $jobs parallel jobs (native and Cargo)."
+./mach build --jobs "$jobs" 2>&1 | tee aira-build.log
 ./mach package 2>&1 | tee aira-package.log
 python3 "$KIT/verify_build.py" "$src"
 # Mozilla's full offline installer is generated under obj-aira/dist.
