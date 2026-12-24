@@ -53,11 +53,11 @@ jobs:
   windows:
     name: Compilar Windows x64 — experimental
     needs: preflight
-    # Explicit one-time first build requested by the project owner. All future builds are manual.
+    # Explicit one-time retry after fixing the shell launcher. Other builds are manual.
     if: >-
       github.event.repository.visibility == 'public' &&
       ((github.event_name == 'workflow_dispatch' && inputs.mode == 'build') ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'AIRA_BUILD_PILOT_20261223_2'))
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'AIRA_BUILD_PILOT_20261224_3'))
     runs-on: windows-2025
     timeout-minutes: 350
     steps:

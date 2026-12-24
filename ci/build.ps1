@@ -60,10 +60,18 @@ $p = Start-Process -FilePath $installer -ArgumentList '/S','/D=C:\mozilla-build'
 if ($p.ExitCode -ne 0 -or !(Test-Path 'C:\mozilla-build\start-shell.bat')) {
   throw 'Instalação MozillaBuild não concluída.'
 }
+# Confirm the shell and working directory before downloading Gecko.
+Push-Location $kit
+try {
+  & 'C:\mozilla-build\start-shell.bat' -no-start -defterm -here -c ./ci/shell-check.sh
+  Check-Exit 'teste do shell MozillaBuild'
+} finally { Pop-Location }
 git init $src
 Check-Exit 'git init'
 git -C $src config core.longpaths true
 Check-Exit 'core.longpaths'
+git -C $src config core.autocrlf false
+Check-Exit 'core.autocrlf'
 git -C $src remote add origin https://github.com/mozilla-firefox/firefox.git
 Check-Exit 'remote'
 git -C $src fetch --depth=1 origin $env:AIRA_REVISION
@@ -77,7 +85,10 @@ $env:AIRA_SRC = $src
 $env:AIRA_KIT = $kit
 $env:MOZ_AUTOMATION = '1'
 # Use the MozillaBuild shell (MSYS2, version 4+), not Git Bash.
-& 'C:\mozilla-build\start-shell.bat' -no-start -defterm -here -c 'bash "$(cygpath -u "$AIRA_KIT")/ci/build-cloud.sh"'
-Check-Exit 'compilação nativa'
+Push-Location $kit
+try {
+  & 'C:\mozilla-build\start-shell.bat' -no-start -defterm -here -c ./ci/build-cloud.sh
+  Check-Exit 'compilação nativa'
+} finally { Pop-Location }
 python "$kit\ci\collect.py" $src "$kit\pilot-output"
 Check-Exit 'coleta e validação'

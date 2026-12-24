@@ -15,7 +15,7 @@ assert subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()==r[
 for rel,digest in r["files"].items():
  assert hashlib.sha256(pathlib.Path(rel).read_bytes()).hexdigest()==digest,"Overlay changed: "+rel
 PY
-export MOZCONFIG="$src/mozconfig.aira"
+export MOZCONFIG="$(cygpath -w "$src/mozconfig.aira")"
 # A full compile is required for our own native executable and icon.
 ./mach build 2>&1 | tee aira-build.log
 ./mach package 2>&1 | tee aira-package.log
