@@ -53,11 +53,11 @@ jobs:
   windows:
     name: Compilar Windows x64 — experimental
     needs: preflight
-    # Explicit one-time retry with revision-matched toolchains. Other builds are manual.
+    # Explicit one-time retry with external-developer toolchain bootstrap. Other builds are manual.
     if: >-
       github.event.repository.visibility == 'public' &&
       ((github.event_name == 'workflow_dispatch' && inputs.mode == 'build') ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'AIRA_BUILD_PILOT_20261224_4'))
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'AIRA_BUILD_PILOT_20261224_5'))
     runs-on: windows-2025
     timeout-minutes: 350
     steps:

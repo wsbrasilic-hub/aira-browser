@@ -83,7 +83,9 @@ Check-Exit 'rev-parse'
 if ($actual -ne $env:AIRA_REVISION) { throw 'Revisão diferente da validada.' }
 $env:AIRA_SRC = $src
 $env:AIRA_KIT = $kit
-$env:MOZ_AUTOMATION = '1'
+# MOZ_AUTOMATION is reserved for Mozilla Taskcluster workers with TASK_ID.
+# This GitHub runner must bootstrap as an external developer build.
+Remove-Item Env:MOZ_AUTOMATION -ErrorAction SilentlyContinue
 # Use the MozillaBuild shell (MSYS2, version 4+), not Git Bash.
 Push-Location $kit
 try {
