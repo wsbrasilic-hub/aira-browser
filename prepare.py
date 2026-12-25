@@ -71,9 +71,14 @@ def changes(src, edition):
     edit("browser/components/DesktopActorRegistry.sys.mjs", lambda s:unique_replace(
         s,"let JSWINDOWACTORS = {",actor_entry,"Aira actor registry"))
     actor_files = ("AiraHomeParent.sys.mjs","AiraHomeChild.sys.mjs","AiraHomeState.sys.mjs")
-    edit("browser/actors/moz.build",lambda s:unique_replace(s,
-        "FINAL_TARGET_FILES.actors += [","FINAL_TARGET_FILES.actors += [\n"+"\n".join('    "'+n+'",' for n in actor_files),
-        "Aira actors packaging"))
+    def actor_build(s):
+        # mozbuild enforces alphabetically sorted lists, including pre-existing entries.
+        before = '    "AboutTabCrashedParent.sys.mjs",\n    "BlockedSiteChild.sys.mjs",'
+        inserted = '\n'.join('    "'+n+'",' for n in sorted(actor_files))
+        return unique_replace(s,before,
+            '    "AboutTabCrashedParent.sys.mjs",\n'+inserted+'\n    "BlockedSiteChild.sys.mjs",',
+            "sorted Aira actors packaging")
+    edit("browser/actors/moz.build",actor_build)
     for n in actor_files:
         add("browser/actors/"+n,(HERE/"native"/n).read_bytes())
 

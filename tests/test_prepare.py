@@ -1,4 +1,4 @@
-import importlib.util, pathlib, tempfile, unittest
+import ast, importlib.util, pathlib, tempfile, unittest
 SPEC=importlib.util.spec_from_file_location("prepare",pathlib.Path(__file__).resolve().parents[1]/"prepare.py")
 p=importlib.util.module_from_spec(SPEC);SPEC.loader.exec_module(p)
 class Overlay(unittest.TestCase):
@@ -8,7 +8,7 @@ class Overlay(unittest.TestCase):
    "browser/components/BrowserComponents.manifest":"category app-startup nsBrowserGlue @mozilla.org/browser/browserglue;1 application={ec8030f7-c20a-464f-9b0e-13a3a9e97384} application={aa3c5121-dab2-40e2-81ca-7ea25febc110}\n",
    "remote/shared/AppInfo.sys.mjs":"return Services.appinfo.ID == ID_FIREFOX;\n",
    "browser/components/DesktopActorRegistry.sys.mjs":"let JSWINDOWACTORS = {\n};\n",
-   "browser/actors/moz.build":"FINAL_TARGET_FILES.actors += [\n]\n",
+   "browser/actors/moz.build":'FINAL_TARGET_FILES.actors += [\n    "AboutNewTabChild.sys.mjs",\n    "AboutTabCrashedParent.sys.mjs",\n    "BlockedSiteChild.sys.mjs",\n]\n',
    "browser/moz.configure":'imply_option("MOZ_APP_VENDOR", "Mozilla")\nimply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")\n',
    "browser/components/about/AboutRedirector.cpp":"static const RedirEntry kRedirMap[] = {\n};\n",
    "browser/components/about/components.conf":"pages = [\n    'downloads',\n]\n",
@@ -39,7 +39,11 @@ class Overlay(unittest.TestCase):
   self.assertIn(p.ID.encode(),c["remote/shared/AppInfo.sys.mjs"])
   self.assertIn(b'matches: ["about:aira"]',c["browser/components/DesktopActorRegistry.sys.mjs"])
   self.assertIn(b"allFrames: false",c["browser/components/DesktopActorRegistry.sys.mjs"])
-  self.assertIn(b"AiraHomeParent.sys.mjs",c["browser/actors/moz.build"])
+  actors=ast.literal_eval(c["browser/actors/moz.build"].decode().split("+=",1)[1].strip())
+  self.assertEqual(actors,sorted(actors))
+  self.assertIn("AiraHomeParent.sys.mjs",actors)
+  self.assertIn("AiraHomeChild.sys.mjs",actors)
+  self.assertIn("AiraHomeState.sys.mjs",actors)
   self.assertIn(b"privateBrowsingId",c["browser/actors/AiraHomeParent.sys.mjs"])
  def test_missing_startup_marker_stops(self):
   (self.root/"browser/components/BrowserComponents.manifest").write_text("unexpected")
