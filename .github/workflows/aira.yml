@@ -7,6 +7,7 @@ on:
       - "ci/**"
       - "home/**"
       - "assets/**"
+      - "native/**"
       - "tests/**"
       - "*.py"
       - "*.sh"
@@ -53,11 +54,11 @@ jobs:
   windows:
     name: Compilar Windows x64 — experimental
     needs: preflight
-    # Explicit one-time retry with memory safeguards. Other builds are manual.
+    # One-time native startup correction; full build also requires runtime acceptance.
     if: >-
       github.event.repository.visibility == 'public' &&
       ((github.event_name == 'workflow_dispatch' && inputs.mode == 'build') ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'AIRA_BUILD_PILOT_20261224_6'))
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'AIRA_BUILD_PILOT_20261225_8_1'))
     runs-on: windows-2025
     timeout-minutes: 350
     steps:
@@ -119,6 +120,14 @@ jobs:
           path: diagnostics/
           if-no-files-found: ignore
           retention-days: 2
+      - name: Guardar testes reais do motor
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostico-nativo-8-1
+          path: native-diagnostics/
+          if-no-files-found: ignore
+          retention-days: 5
       - name: Disponibilizar piloto unsigned (não é release)
         uses: actions/upload-artifact@v4
         with:

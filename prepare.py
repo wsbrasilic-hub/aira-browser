@@ -42,6 +42,40 @@ def changes(src, edition):
         s=regex_one(s,r'(?m)^([ \t]*imply_option\("MOZ_APP_VENDOR",\s*)"Mozilla"(\))',r'\g<1>"WS Brasil IC"\2',"vendor")
         return regex_one(s,r'(?m)^([ \t]*imply_option\("MOZ_APP_ID",\s*)"\{ec8030f7-c20a-464f-9b0e-13a3a9e97384\}"(\))',lambda m:m[1]+'"'+ID+'"'+m[2],"App ID")
     edit("browser/moz.configure",config)
+    # The desktop startup manifest must match our application identity. Without
+    # BrowserGlue, the actor registry, session store and other native services
+    # never initialize. Keep the Android registration intact.
+    def desktop_startup(s):
+        pat = r"(?m)^(category app-startup nsBrowserGlue @mozilla\.org/browser/browserglue;1 application=)\{ec8030f7-c20a-464f-9b0e-13a3a9e97384\}( application=\{aa3c5121-dab2-40e2-81ca-7ea25febc110\})$"
+        return regex_one(s,pat,lambda m:m[1]+ID+m[2],"desktop startup application registration")
+    edit("browser/components/BrowserComponents.manifest",desktop_startup)
+    # Internal WebDriver/Marionette desktop product-family recognition only.
+    # Do not change the network identity, user-agent, or web authentication.
+    edit("remote/shared/AppInfo.sys.mjs",lambda s:unique_replace(s,
+        "return Services.appinfo.ID == ID_FIREFOX;",
+        'return Services.appinfo.ID == ID_FIREFOX || Services.appinfo.ID == "'+ID+'";',
+        "desktop automation product recognition"))
+    # Preserve the about page's unprivileged principal. A dedicated top-level
+    # actor exposes only a validated, profile-local preferences record.
+    actor_entry = """let JSWINDOWACTORS = {
+  AiraHome: {
+    parent: { esModuleURI: "resource:///actors/AiraHomeParent.sys.mjs" },
+    child: {
+      esModuleURI: "resource:///actors/AiraHomeChild.sys.mjs",
+      events: { AiraHomeRequest: { capture: true, wantUntrusted: true } },
+    },
+    matches: ["about:aira"],
+    allFrames: false,
+    safeForUntrustedWebProcess: true,
+  },"""
+    edit("browser/components/DesktopActorRegistry.sys.mjs", lambda s:unique_replace(
+        s,"let JSWINDOWACTORS = {",actor_entry,"Aira actor registry"))
+    actor_files = ("AiraHomeParent.sys.mjs","AiraHomeChild.sys.mjs","AiraHomeState.sys.mjs")
+    edit("browser/actors/moz.build",lambda s:unique_replace(s,
+        "FINAL_TARGET_FILES.actors += [","FINAL_TARGET_FILES.actors += [\n"+"\n".join('    "'+n+'",' for n in actor_files),
+        "Aira actors packaging"))
+    for n in actor_files:
+        add("browser/actors/"+n,(HERE/"native"/n).read_bytes())
 
     # Register a separate unprivileged about page using Firefox's own redirector.
     # No bridges to credentials, extension APIs, or browser chrome privileges.

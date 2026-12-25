@@ -5,6 +5,10 @@ class Overlay(unittest.TestCase):
  def setUp(self):
   self.tmp=tempfile.TemporaryDirectory();self.root=pathlib.Path(self.tmp.name)
   data={
+   "browser/components/BrowserComponents.manifest":"category app-startup nsBrowserGlue @mozilla.org/browser/browserglue;1 application={ec8030f7-c20a-464f-9b0e-13a3a9e97384} application={aa3c5121-dab2-40e2-81ca-7ea25febc110}\n",
+   "remote/shared/AppInfo.sys.mjs":"return Services.appinfo.ID == ID_FIREFOX;\n",
+   "browser/components/DesktopActorRegistry.sys.mjs":"let JSWINDOWACTORS = {\n};\n",
+   "browser/actors/moz.build":"FINAL_TARGET_FILES.actors += [\n]\n",
    "browser/moz.configure":'imply_option("MOZ_APP_VENDOR", "Mozilla")\nimply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")\n',
    "browser/components/about/AboutRedirector.cpp":"static const RedirEntry kRedirMap[] = {\n};\n",
    "browser/components/about/components.conf":"pages = [\n    'downloads',\n]\n",
@@ -26,6 +30,20 @@ class Overlay(unittest.TestCase):
   self.assertNotIn("IS_SECURE_CHROME_UI",route);self.assertNotIn("URI_CAN_LOAD_IN_PRIVILEGEDABOUT_PROCESS",route)
   self.assertIn(b"chrome://browser/content/aira/app.mjs",changes["browser/base/content/aira/index.html"])
   self.assertIn(b"about:aira",changes["browser/app/profile/firefox.js"])
+ def test_native_startup_and_actor(self):
+  c=p.changes(self.root,"clean")
+  startup=c["browser/components/BrowserComponents.manifest"].decode()
+  self.assertIn("application="+p.ID,startup)
+  self.assertIn("application={aa3c5121-dab2-40e2-81ca-7ea25febc110}",startup)
+  self.assertNotIn("application={ec8030f7-c20a-464f-9b0e-13a3a9e97384}",startup)
+  self.assertIn(p.ID.encode(),c["remote/shared/AppInfo.sys.mjs"])
+  self.assertIn(b'matches: ["about:aira"]',c["browser/components/DesktopActorRegistry.sys.mjs"])
+  self.assertIn(b"allFrames: false",c["browser/components/DesktopActorRegistry.sys.mjs"])
+  self.assertIn(b"AiraHomeParent.sys.mjs",c["browser/actors/moz.build"])
+  self.assertIn(b"privateBrowsingId",c["browser/actors/AiraHomeParent.sys.mjs"])
+ def test_missing_startup_marker_stops(self):
+  (self.root/"browser/components/BrowserComponents.manifest").write_text("unexpected")
+  with self.assertRaises(p.Incompatible): p.changes(self.root,"clean")
  def test_brand_separate(self):
   c=p.changes(self.root,"clean")
   self.assertIn(b"WS Brasil IC",c["browser/moz.configure"]);self.assertIn(p.ID.encode(),c["browser/moz.configure"])

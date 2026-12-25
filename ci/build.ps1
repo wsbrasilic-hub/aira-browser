@@ -92,5 +92,13 @@ try {
   & 'C:\mozilla-build\start-shell.bat' -no-start -defterm -here -c ./ci/build-cloud.sh
   Check-Exit 'compilação nativa'
 } finally { Pop-Location }
+# Exercise the staged native binary before collecting or uploading a pilot.
+$dist = Join-Path $src 'obj-aira\dist'
+$staged = @('aira','firefox','bin') | ForEach-Object { Join-Path $dist $_ } |
+  Where-Object { (Test-Path (Join-Path $_ 'aira.exe')) -and (Test-Path (Join-Path $_ 'browser\omni.ja')) } |
+  Select-Object -First 1
+if (!$staged) { throw 'Pacote nativo não encontrado para teste.' }
+python "$kit\tests\native_smoke.py" (Join-Path $staged 'aira.exe') "$kit\native-diagnostics"
+Check-Exit 'homologação nativa'
 python "$kit\ci\collect.py" $src "$kit\pilot-output"
 Check-Exit 'coleta e validação'

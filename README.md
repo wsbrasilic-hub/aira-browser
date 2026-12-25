@@ -29,11 +29,15 @@ de recursos e armazenamento devem ser conferidos antes do primeiro build.
 O perfil de uso do GitHub pode ter outras cobranças independentes deste fluxo.
 
 ### Verificação e status
-A automação ainda não foi rodada no GitHub. Validação local: testes
-Python em fonte simulada, testes JS de modelo e DOM simulado, sintaxe
-de scripts shell e YAML. O Windows, MozillaBuild, checkout completo, empacotamento
-e funcionamento do motor real permanecem não homologados. O runner pode
-ter menos espaço que o requerido, e o bootstrap pode exigir ajustes.
+O piloto 8 foi compilado em Windows, mas apresentou falhas de navegação e
+persistência. O diagnóstico nativo encontrou atores e inicialização de sessão
+indisponíveis devido ao registro app-startup incompatível com o ID próprio.
+A revisão 8.1 corrige o registro do aplicativo e acrescenta persistência de
+preferências com um ator limitado a about:aira; o modo privado não grava.
+O build só disponibiliza um novo piloto se o teste nativo (armazenamento,
+JavaScript, barra e HTTPS) passar. Não equivale à homologação de produção:
+Google, WhatsApp, dispositivos, migração, atualização e segurança exigem
+verificação adicional. O runner pode ter menos espaço que o requerido.
 
 ### Segurança
 O instalador é apenas um piloto não assinado, sem canal de atualização

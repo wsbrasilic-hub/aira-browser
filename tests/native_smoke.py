@@ -57,7 +57,7 @@ def request(base, method, route, data=None):
         data=None if data is None else json.dumps(data).encode("utf-8"),
         headers={"Content-Type": "application/json;charset=UTF-8"})
     try:
-        with OPENER.open(req, timeout=65) as resp:
+        with OPENER.open(req, timeout=100) as resp:
             return json.load(resp).get("value")
     except urllib.error.HTTPError as exc:
         raise RuntimeError(exc.read().decode(errors="replace")[:2000]) from exc
@@ -66,7 +66,7 @@ class Browser:
     def __init__(self, base):
         self.base, self.session = base, None
     def start(self):
-        caps = {"browserName": "firefox", "acceptInsecureCerts": False,
+        caps = {"acceptInsecureCerts": False,
             "moz:firefoxOptions": {"binary": str(BINARY), "args": ["-headless", "-no-remote"]}}
         response = request(self.base, "POST", "/session", {"capabilities": {"alwaysMatch": caps}})
         self.session = response["sessionId"]
@@ -134,7 +134,26 @@ def main():
             def home():
                 browser.context("content"); browser.url("about:aira")
                 web = browser.script(WEB)
+                for _ in range(20):
+                    status = browser.script('return document.documentElement.dataset.storage || ""')
+                    if status != "loading": break
+                    time.sleep(.5)
+                web["homeStorage"] = status
                 web["notice"] = browser.script('return document.getElementById("notice")?.textContent || ""')
+                if status == "ready":
+                    browser.script('let e=document.getElementById("name");e.value="Aira CI";e.dispatchEvent(new Event("change",{bubbles:true}));')
+                    for _ in range(20):
+                        status = browser.script('return document.documentElement.dataset.storage || ""')
+                        if status != "saving": break
+                        time.sleep(.5)
+                    browser.cmd("POST", "/refresh", {})
+                    for _ in range(20):
+                        status = browser.script('return document.documentElement.dataset.storage || ""')
+                        if status != "loading": break
+                        time.sleep(.5)
+                    web["persistence"] = browser.script('return document.documentElement.dataset.storage==="ready" && document.getElementById("greeting").textContent.includes("Aira CI")')
+                else:
+                    web["persistence"] = False
                 browser.context("chrome")
                 web["browser"] = browser.script(INTERNAL, [page])
                 browser.context("content")
@@ -194,8 +213,9 @@ if __name__ == "__main__":
     direct = RESULTS.get("direct", {})
     bar = RESULTS.get("addressbar", {})
     secure = RESULTS.get("https", {})
-    if not home.get("storage", {}).get("ok"): failures.append("home storage")
+    if not home.get("persistence"): failures.append("home profile persistence")
     if direct.get("js") != "ok" or not direct.get("storage", {}).get("ok"): failures.append("web JavaScript/storage")
+    if "127.0.0.1:" not in direct.get("browser", {}).get("urlbar", ""): failures.append("visible address bar")
     if bar.get("browser", {}).get("uri") != bar.get("expected") or not bar.get("expected"): failures.append("address bar navigation")
     if not secure.get("href", "").startswith("https://example.com/"): failures.append("HTTPS navigation")
     result("acceptance", {"passed": not failures, "failures": failures})

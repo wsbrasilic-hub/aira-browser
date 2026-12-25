@@ -8,6 +8,8 @@ git clone --depth=1 --filter=blob:none --no-checkout --branch release https://gi
 git -C "$src" sparse-checkout set --no-cone \
   /mach /browser/moz.configure /browser/components/about/AboutRedirector.cpp \
   /browser/components/about/components.conf /browser/base/jar.mn \
+  /browser/components/BrowserComponents.manifest /browser/components/DesktopActorRegistry.sys.mjs \
+  /browser/actors/moz.build /remote/shared/AppInfo.sys.mjs \
   /browser/modules/AboutNewTab.sys.mjs /browser/app/profile/firefox.js \
   /browser/branding/unofficial/
 git -C "$src" checkout
