@@ -12,6 +12,7 @@ class Overlay(unittest.TestCase):
    "browser/moz.configure":'imply_option("MOZ_APP_VENDOR", "Mozilla")\nimply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")\n',
    "browser/components/about/AboutRedirector.cpp":"static const RedirEntry kRedirMap[] = {\n};\n",
    "browser/components/about/components.conf":"pages = [\n    'downloads',\n]\n",
+   "browser/base/content/browser.js":'var gInitialPages = [\n  "about:blank",\n  "about:home",\n];\n',
    "browser/base/jar.mn":"browser.jar:\n% content browser %content/browser/ contentaccessible=yes\n",
    "browser/modules/AboutNewTab.sys.mjs":'const ABOUT_URL = "about:newtab";\nexport const AboutNewTab = {\n  get newTabURL() {\n    return this._newTabURL;\n  },\n};\n',
    "browser/app/profile/firefox.js":'pref("browser.startup.homepage", "about:home");\n',
@@ -45,6 +46,10 @@ class Overlay(unittest.TestCase):
   self.assertIn("AiraHomeChild.sys.mjs",actors)
   self.assertIn("AiraHomeState.sys.mjs",actors)
   self.assertIn(b"privateBrowsingId",c["browser/actors/AiraHomeParent.sys.mjs"])
+ def test_home_recognized_as_initial_page(self):
+  c=p.changes(self.root,"clean")
+  self.assertIn(b'var gInitialPages = [\n  "about:aira",\n  "about:blank",',c["browser/base/content/browser.js"])
+  self.assertIn(b'"about:home"',c["browser/base/content/browser.js"])
  def test_missing_startup_marker_stops(self):
   (self.root/"browser/components/BrowserComponents.manifest").write_text("unexpected")
   with self.assertRaises(p.Incompatible): p.changes(self.root,"clean")

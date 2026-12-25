@@ -1,7 +1,7 @@
 name: Áira — CI Windows (piloto)
 on:
   push:
-    branches: [main]
+    branches: [main, "fix/aira-8-1-navigation"]
     paths:
       - ".github/workflows/aira.yml"
       - "ci/**"
@@ -58,7 +58,8 @@ jobs:
     if: >-
       github.event.repository.visibility == 'public' &&
       ((github.event_name == 'workflow_dispatch' && inputs.mode == 'build') ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'AIRA_BUILD_PILOT_20261225_8_1_SORTED'))
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'AIRA_BUILD_PILOT_20261225_8_1_SORTED') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/fix/aira-8-1-navigation' && github.event.head_commit.message == 'AIRA_TEST_NAVIGATION_20261225'))
     runs-on: windows-2025
     timeout-minutes: 350
     steps:
@@ -124,7 +125,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: diagnostico-nativo-8-1
+          name: diagnostico-nativo-8-1-navegacao
           path: native-diagnostics/
           if-no-files-found: ignore
           retention-days: 5

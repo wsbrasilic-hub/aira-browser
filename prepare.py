@@ -109,6 +109,13 @@ def changes(src, edition):
         pattern=r"(?m)^(\s*get newTabURL\(\)\s*\{)\s*return this\._newTabURL;\s*\},"
         return regex_one(s,pattern,lambda m:m[1]+'\n    // AIRA_NATIVE_8: preserve explicit overrides and blank tabs.\n    if (!this._newTabURLOverridden && this._newTabURL === ABOUT_URL && Services.prefs.getBoolPref("browser.newtabpage.enabled", true)) {\n      return "about:aira";\n    }\n    return this._newTabURL;\n  },',"new tab getter")
     edit("browser/modules/AboutNewTab.sys.mjs",newtab)
+    # Treat our internal page exactly like Firefox's other initial pages.
+    # Keep address bar state stable on startup, explicit home visits and
+    # when leaving the page. Do not grant chrome privileges to about:aira.
+    edit("browser/base/content/browser.js",lambda s:unique_replace(s,
+        'var gInitialPages = [\n  "about:blank",',
+        'var gInitialPages = [\n  "about:aira",\n  "about:blank",',
+        "initial page recognition"))
     edit("browser/app/profile/firefox.js",lambda s:regex_one(s,r'^(\s*pref\("browser\.startup\.homepage",\s*)"about:home"(\);)',r'\g<1>"about:aira"\2',"homepage"))
     # Copy the upstream unofficial branding build scaffolding. All content is
     # derived from the source clone; copyright/license notices are preserved.

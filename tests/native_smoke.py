@@ -67,7 +67,7 @@ class Browser:
         self.base, self.session = base, None
     def start(self):
         caps = {"acceptInsecureCerts": False,
-            "moz:firefoxOptions": {"binary": str(BINARY), "args": ["-headless", "-no-remote"]}}
+            "moz:firefoxOptions": {"binary": str(BINARY), "args": ["-no-remote"]}}
         response = request(self.base, "POST", "/session", {"capabilities": {"alwaysMatch": caps}})
         self.session = response["sessionId"]
         capabilities = response["capabilities"]
@@ -100,7 +100,9 @@ try { const i = Services.uriFixup.getFixupURIInfo(arguments[0], 0);
   fixup = {preferred: i.preferredURI?.spec, fixed:i.fixedURI?.spec}; }
 catch(e) { fixup={name:e.name,message:e.message}; }
 return {uri:b.currentURI.spec, urlbar:u.value, principal:b.contentPrincipal?.origin,
-        appName:Services.appinfo.name, appID:Services.appinfo.ID,
+        inputValue:u.inputField?.value, focused:document.activeElement===u.inputField,
+        activeElement:document.activeElement?.id, tabCount:window.gBrowser.tabs.length,
+        userTypedValue:b.userTypedValue, appName:Services.appinfo.name, appID:Services.appinfo.ID,
         locale:Services.locale.appLocaleAsBCP47, fixup};
 """
 def check(browser, name, fn):
@@ -167,25 +169,46 @@ def main():
                 browser.context("content")
                 return web
             check(browser, "direct", direct)
-            def addressbar():
-                browser.context("content"); browser.url("about:aira")
+            def addressbar(start_url, suffix):
+                browser.context("content"); browser.url(start_url)
+                target = page + "?via=" + suffix
                 browser.context("chrome")
-                browser.script("window.gURLBar.focus(); window.gURLBar.select();")
+                deadline = time.monotonic() + 20
+                while time.monotonic() < deadline:
+                    before = browser.script(INTERNAL, [target])
+                    if before["uri"] == start_url: break
+                    time.sleep(.25)
+                else: raise RuntimeError("selected browser did not reach " + start_url)
+                browser.script("window.focus(); window.gURLBar.focus(); window.gURLBar.select();")
                 data = browser.cmd("POST", "/element", {"using":"css selector","value":"#urlbar-input"})
                 element_id = data["element-6066-11e4-a52e-4f735466cecf"]
-                target = page + "?via=bar"
-                browser.cmd("POST", "/element/" + element_id + "/value",
-                    {"text": "\ue009a\ue000" + target + "\ue007"})
-                deadline = time.monotonic() + 15
+                endpoint = "/element/" + element_id + "/value"
+                # Do not combine Ctrl+A, NULL, text and Return in one command:
+                # focus the native input, select existing text, type, then
+                # verify the typed value before sending the real Return key.
+                browser.cmd("POST", endpoint, {"text": target})
+                typed = browser.script(INTERNAL, [target])
+                if typed.get("inputValue") != target or not typed.get("focused"):
+                    browser.context("content")
+                    return {"expected":target, "before":before, "typed":typed,
+                            "error":"native address bar did not receive typed URL"}
+                browser.cmd("POST", endpoint, {"text": "\ue007"})
+                deadline = time.monotonic() + 20
                 snapshot = {}
                 while time.monotonic() < deadline:
                     snapshot = browser.script(INTERNAL, [target])
-                    if snapshot["uri"] != "about:aira" and not snapshot["uri"].startswith("about:blank"):
-                        break
-                    time.sleep(.5)
+                    if snapshot["uri"] == target: break
+                    time.sleep(.25)
                 browser.context("content")
-                return {"expected":target, "browser":snapshot,"page":browser.script(WEB)}
-            check(browser, "addressbar", addressbar)
+                web = browser.script(WEB)
+                deadline = time.monotonic() + 10
+                while time.monotonic() < deadline and (web.get("href") != target or web.get("js") != "ok"):
+                    time.sleep(.25)
+                    web = browser.script(WEB)
+                return {"expected":target,"before":before,"typed":typed,
+                        "browser":snapshot,"page":web}
+            check(browser, "addressbar_home", lambda: addressbar("about:aira", "home"))
+            check(browser, "addressbar_web", lambda: addressbar(page, "web"))
             def https():
                 browser.context("content"); browser.url("https://example.com/")
                 web = browser.script(WEB)
@@ -211,12 +234,20 @@ if __name__ == "__main__":
     failures = []
     home = RESULTS.get("home", {})
     direct = RESULTS.get("direct", {})
-    bar = RESULTS.get("addressbar", {})
+    bars = [RESULTS.get(name, {}) for name in ("addressbar_home", "addressbar_web")]
     secure = RESULTS.get("https", {})
+    if RESULTS.get("session", {}).get("moz:headless") is not False: failures.append("visible Windows session")
     if not home.get("persistence"): failures.append("home profile persistence")
     if direct.get("js") != "ok" or not direct.get("storage", {}).get("ok"): failures.append("web JavaScript/storage")
     if "127.0.0.1:" not in direct.get("browser", {}).get("urlbar", ""): failures.append("visible address bar")
-    if bar.get("browser", {}).get("uri") != bar.get("expected") or not bar.get("expected"): failures.append("address bar navigation")
+    for name, bar in zip(("home", "web"), bars):
+        expected = bar.get("expected")
+        if (not expected or bar.get("typed", {}).get("inputValue") != expected or
+                not bar.get("typed", {}).get("focused") or
+                bar.get("browser", {}).get("uri") != expected or
+                bar.get("page", {}).get("href") != expected or
+                bar.get("page", {}).get("js") != "ok"):
+            failures.append("address bar navigation (" + name + ")")
     if not secure.get("href", "").startswith("https://example.com/"): failures.append("HTTPS navigation")
     result("acceptance", {"passed": not failures, "failures": failures})
     if failures: sys.exit(1)
