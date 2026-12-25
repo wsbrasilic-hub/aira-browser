@@ -1,0 +1,51 @@
+name: Áira — diagnóstico nativo (piloto 8)
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/native-diagnostic.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostic:
+    if: github.event.repository.visibility == 'public'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Baixar piloto existente, sem recompilar
+        uses: actions/download-artifact@v4
+        with:
+          name: Aira-Windows-x64-PILOTO-NAO-PRODUCAO
+          run-id: 51599196647
+          github-token: ${{ github.token }}
+          path: pilot
+      - name: Conferir hash e extrair pacote descartável
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Runner não descartável' }
+          $exe = Get-Item 'pilot/Aira_Browser_8_PILOTO_Windows_x64.exe'
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = Get-Content 'pilot/SHA256SUMS.txt' | Where-Object { $_ -match '  Aira_Browser_8_PILOTO_Windows_x64\.exe$' }
+          if (!$expected -or $expected.Split(' ')[0] -ne $hash) { throw 'Hash inválido' }
+          $dest = Join-Path $env:RUNNER_TEMP 'aira-diagnostic'
+          & 7z x $exe.FullName "-o$dest" -y
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao extrair' }
+          $bins = @(Get-ChildItem $dest -Filter aira.exe -Recurse -File)
+          if ($bins.Count -ne 1) { throw "Esperado um aira.exe, encontrados $($bins.Count)" }
+          "AIRA_BINARY=$($bins[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Testar motor real e barra de endereços sem contas
+        shell: pwsh
+        run: python tests/native_smoke.py "$env:AIRA_BINARY" native-diagnostics
+      - name: Guardar relatório do piloto
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostico-nativo-piloto8
+          path: native-diagnostics/
+          if-no-files-found: warn
+          retention-days: 5
