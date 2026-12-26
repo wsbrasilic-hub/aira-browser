@@ -123,15 +123,7 @@ def changes(src, edition):
         'var gInitialPages = [\n  "about:blank",',
         'var gInitialPages = [\n  "about:aira",\n  "about:blank",',
         "initial page recognition"))
-    def desktop_prefs(s):
-        s=regex_one(s,r'^(\s*pref\("browser\.startup\.homepage",\s*)"about:home"(\);)',r'\g<1>"about:aira"\2',"homepage")
-        if re.search(r'pref\("general\.useragent\.compatMode\.firefox"',s):
-            raise Incompatible("Unexpected existing Gecko compatibility preference in desktop defaults")
-        # Use Gecko's existing compatibility product token, versioned by the
-        # actual engine. Aira remains in the user-agent; no override or fake
-        # engine, no changes to authentication or site security.
-        return s+'\n// Aira: native Gecko compatibility token.\npref("general.useragent.compatMode.firefox", true);\n'
-    edit("browser/app/profile/firefox.js",desktop_prefs)
+    edit("browser/app/profile/firefox.js",lambda s:regex_one(s,r'^(\s*pref\("browser\.startup\.homepage",\s*)"about:home"(\);)',r'\g<1>"about:aira"\2',"homepage"))
     # Copy the upstream unofficial branding build scaffolding. All content is
     # derived from the source clone; copyright/license notices are preserved.
     branding=src/"browser/branding/unofficial"
@@ -181,6 +173,10 @@ ac_add_options --disable-updater
 ac_add_options --disable-maintenance-service
 ac_add_options --disable-default-browser-agent
 ac_add_options --enable-update-channel=aira-dev
+# Use the upstream Firefox/Gecko UA format with the actual compiled engine
+# version, not an override or a fabricated version. The app ID, name,
+# installation, profile and visual branding remain independently Áira.
+export MOZ_APP_UA_NAME=Firefox
 export MOZ_APP_REMOTINGNAME=aira
 """
     add("mozconfig.aira",cfg.encode())

@@ -1,7 +1,7 @@
 name: Áira — CI Windows (piloto)
 on:
   push:
-    branches: [main, "fix/aira-8-1-navigation", "feature/aira-8-2-identidade"]
+    branches: [main, "fix/aira-8-1-navigation", "feature/aira-8-2-identidade", "fix/aira-8-2-1-gecko-compat"]
     paths:
       - ".github/workflows/aira.yml"
       - "ci/**"
@@ -46,7 +46,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: previa-visual-8-2
+          name: previa-visual-8-2-1
           path: tests/preview-*.png
           if-no-files-found: ignore
           retention-days: 2
@@ -72,7 +72,8 @@ jobs:
       ((github.event_name == 'workflow_dispatch' && inputs.mode == 'build') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'AIRA_BUILD_PILOT_20261225_8_1_SORTED') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/fix/aira-8-1-navigation' && github.event.head_commit.message == 'AIRA_TEST_NAVIGATION_20261225') ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/feature/aira-8-2-identidade' && github.event.head_commit.message == 'AIRA_BUILD_8_2_IDENTIDADE_20261226'))
+      (github.event_name == 'push' && github.ref == 'refs/heads/feature/aira-8-2-identidade' && github.event.head_commit.message == 'AIRA_BUILD_8_2_IDENTIDADE_20261226') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/fix/aira-8-2-1-gecko-compat' && github.event.head_commit.message == 'AIRA_BUILD_8_2_1_GECKO_COMPAT_20261226'))
     runs-on: windows-2025
     timeout-minutes: 350
     steps:
@@ -138,14 +139,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: diagnostico-nativo-8-2
+          name: diagnostico-nativo-8-2-1
           path: native-diagnostics/
           if-no-files-found: ignore
           retention-days: 5
       - name: Disponibilizar piloto unsigned (não é release)
         uses: actions/upload-artifact@v4
         with:
-          name: Aira-8-2-Windows-x64-PILOTO-NAO-PRODUCAO
+          name: Aira-8-2-1-Windows-x64-PILOTO-NAO-PRODUCAO
           path: pilot-output/
           if-no-files-found: error
           retention-days: 2

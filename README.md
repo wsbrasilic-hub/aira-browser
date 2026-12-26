@@ -1,7 +1,7 @@
 # Áira Browser — By WS Brasil IC
 ## CI experimental em Windows, edição limpa
 
-### Piloto 8.2 — identidade Áira
+### Piloto 8.2.1 — identidade Áira e compatibilidade Gecko
 - Base direta do commit de navegação 8.1 aprovado, usando a mesma revisão
   Gecko `e23cd165345170b3e6c355b50937a8b0247c94d6`. Esta fixação é apenas
   para reproduzir o piloto visual; versões futuras devem incorporar correções
@@ -12,10 +12,16 @@
 - Nova página inicial branca por padrão, com tema escuro de alto contraste,
   marca única, busca, atalhos compactos e personalização. O tema da página
   inicial e o tema nativo das abas podem ser configurados separadamente.
-- Ativa a preferência padrão `general.useragent.compatMode.firefox` do
-  próprio Gecko. O token de compatibilidade contém a versão do motor;
-  o produto Aira continua identificado, sem falso motor, exportação de
-  credenciais ou alterações na autenticação.
+- A configuração 8.2 com o token adicional Aira não resolveu a página de
+  navegador incompatível no teste do usuário. A 8.2.1 usa a opção oficial de
+  compilação `MOZ_APP_UA_NAME=Firefox` do motor Firefox/Gecko para emitir o
+  formato padrão de compatibilidade, com a versão real da compilação.
+  Sites verão o token Firefox, sem o token adicional Aira. O nome visual,
+  instalador, identidade do aplicativo, perfil e remoting continuam Áira.
+  Nenhum override de UA, motor ou versão falsos, nem alteração de autenticação
+  ou permissões. A compatibilidade com serviços externos depende de teste.
+  A verificação nativa compara cabeçalho HTTP e navigator.userAgent, verifica
+  a versão real do motor e a identidade própria separadamente.
 - O teste local do perfil e o teste Windows do pacote incluem o novo CSS,
   os temas, o endereço, navegação HTTP/HTTPS e a identificação do motor
   no cabeçalho e em navigator.userAgent. A tentativa de acessar a página
@@ -24,7 +30,7 @@
 - O painel visual da página inicial também é testado em um navegador
   de referência; esse teste não substitui a homologação Gecko.
 
-O piloto 8.2 usa os mesmos identificadores do Áira 8.1 e mantém o modelo
+O piloto 8.2.1 usa os mesmos identificadores do Áira 8.1 e mantém o modelo
 de preferências e formato de backup existentes. Não substitua instalações
 operacionais até completar a homologação e ter backup dos dados.
 

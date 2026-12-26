@@ -8,7 +8,7 @@ test ! -e "$src"
 revision=e23cd165345170b3e6c355b50937a8b0247c94d6
 git clone --depth=1 --filter=blob:none --no-checkout --branch release https://github.com/mozilla-firefox/firefox.git "$src"
 git -C "$src" sparse-checkout set --no-cone \
-  /mach /browser/moz.configure /browser/components/about/AboutRedirector.cpp \
+  /mach /toolkit/moz.configure /netwerk/protocol/http/nsHttpHandler.cpp /browser/moz.configure /browser/components/about/AboutRedirector.cpp \
   /browser/components/about/components.conf /browser/base/jar.mn /browser/base/content/browser.js /browser/base/content/browser.xhtml \
   /browser/components/BrowserComponents.manifest /browser/components/DesktopActorRegistry.sys.mjs \
   /browser/actors/moz.build /remote/shared/AppInfo.sys.mjs \
@@ -17,6 +17,13 @@ git -C "$src" sparse-checkout set --no-cone \
 git -C "$src" fetch --depth=1 origin "$revision"
 git -C "$src" checkout --detach FETCH_HEAD
 test "$(git -C "$src" rev-parse HEAD)" = "$revision"
+# Confirm this exact upstream revision still implements the dedicated UA
+# product-name build option, with the browser version derived by Gecko.
+grep -Fq 'env="MOZ_APP_UA_NAME"' "$src/toolkit/moz.configure"
+grep -Fq 'mAppName.AssignLiteral(MOZ_APP_UA_NAME);' "$src/netwerk/protocol/http/nsHttpHandler.cpp"
+grep -Fq 'mCompatFirefox.AssignLiteral("Firefox/" MOZILLA_UAVERSION);' "$src/netwerk/protocol/http/nsHttpHandler.cpp"
+grep -Fq 'bool isFirefox = mAppName.EqualsLiteral("Firefox");' "$src/netwerk/protocol/http/nsHttpHandler.cpp"
+grep -Fq 'if (!isFirefox) {' "$src/netwerk/protocol/http/nsHttpHandler.cpp"
 python3 "$kit/prepare.py" "$src" --edition clean --check
 python3 "$kit/prepare.py" "$src" --edition clean
 git -C "$src" rev-parse HEAD

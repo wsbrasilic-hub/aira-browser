@@ -78,7 +78,8 @@ class Overlay(unittest.TestCase):
   self.assertIn(b'forced-colors: none', c["browser/base/content/aira-chrome.css"])
   self.assertIn(b'privatebrowsingmode', c["browser/base/content/aira-chrome.css"])
   prefs=c["browser/app/profile/firefox.js"]
-  self.assertIn(b'pref("general.useragent.compatMode.firefox", true);',prefs)
+  self.assertIn(b"export MOZ_APP_UA_NAME=Firefox",c["mozconfig.aira"])
+  self.assertNotIn(b'pref("general.useragent.compatMode.firefox"',prefs)
   self.assertNotIn(b'general.useragent.override',prefs)
  def test_no_extension_flags(self):
   c=p.changes(self.root,"clean")

@@ -3,6 +3,7 @@ import hashlib
 import http.server
 import html
 import re
+from ua_compat import validate_engine_ua
 import json
 import os
 from pathlib import Path
@@ -182,7 +183,7 @@ def main():
                         violet: css.getPropertyValue("--aira-violet").trim(),
                         addressBar: !!window.gURLBar?.inputField,
                         securityIndicator: !!document.getElementById("identity-box"),
-                        compatPref: Services.prefs.getBoolPref("general.useragent.compatMode.firefox", false)
+                        overridePref: Services.prefs.prefHasUserValue("general.useragent.override")
                     };
                 """)
                 browser.context("content")
@@ -277,8 +278,8 @@ def main():
                     snapshot = browser.script("""
                         const text=(document.body?.innerText || "").toLowerCase();
                         return {href: location.href, title: document.title,
-                          unsupported: /browser not supported|navegador não (é )?compatível|whatsapp works with|whatsapp funciona no/.test(text),
-                          login: /link with phone number|entrar com número de telefone|log in to whatsapp|scan the qr code|escaneie o código qr|conectar um aparelho/.test(text)};
+                          unsupported: /browser not supported|unsupported browser|navegador não (é )?(compatível|suportado)|whatsapp works (with|on)|whatsapp funciona no|update (your |mozilla )?firefox|atualize o firefox/.test(text),
+                          login: /link with phone number|log in with phone number|entrar com número de telefone|conectar com (o )?número de telefone|log in to whatsapp|scan the qr code|escaneie o código qr|conectar um aparelho|use o whatsapp no seu computador|log in with a qr code/.test(text)};
                     """)
                     if snapshot["unsupported"]:
                         return {"status": "unsupported", "title": snapshot["title"]}
@@ -322,14 +323,20 @@ if __name__ == "__main__":
     appearance = RESULTS.get("appearance", {})
     if (appearance.get("marker") != "8.2" or not appearance.get("source") or
         not appearance.get("addressBar") or not appearance.get("securityIndicator") or
-        not appearance.get("compatPref") or not appearance.get("violet") or
+        appearance.get("overridePref") is not False or not appearance.get("violet") or
         appearance.get("light", {}).get("background") != "rgb(255, 255, 255)" or
         appearance.get("dark", {}).get("background") != "rgb(23, 20, 31)" or
         not appearance.get("light", {}).get("fits") or not appearance.get("dark", {}).get("fits")):
         failures.append("native appearance and basic theme validation")
-    agent = direct.get("userAgent", "")
-    if not re.search(r"Gecko/\d+ Firefox/\d+(?:\.\d+)* Aira/\d+", agent) or direct.get("headerUserAgent") != agent:
-        failures.append("native Gecko-compatible user-agent with distinct Aira product token")
+    identity = direct.get("browser", {})
+    if (identity.get("appName", "").lower() != "aira" or
+            identity.get("appID") != "{eb8d92e2-8799-4916-9c83-972ee80dac4e}"):
+        failures.append("independent Áira application identity")
+    ua = validate_engine_ua(direct.get("userAgent", ""), direct.get("headerUserAgent"),
+                            RESULTS.get("session", {}).get("browserVersion", ""))
+    result("engine_ua", ua)
+    if not ua["passed"]:
+        failures.append("standard Gecko UA and actual compiled version: " + ua["reason"])
     if RESULTS.get("whatsapp_public_entry", {}).get("status") == "unsupported":
         failures.append("WhatsApp public entry explicitly rejects browser")
     result("acceptance", {"passed": not failures, "failures": failures})
