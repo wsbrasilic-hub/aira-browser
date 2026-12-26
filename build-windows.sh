@@ -22,6 +22,16 @@ export MOZCONFIG="$(cygpath -w "$src/mozconfig.aira")"
 jobs="${AIRA_BUILD_JOBS:-2}"
 [[ "$jobs" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid AIRA_BUILD_JOBS: $jobs"; exit 1; }
 export CARGO_BUILD_JOBS="$jobs"
+# Validate the actual Gecko configure output before the expensive compilation.
+./mach configure 2>&1 | tee aira-configure.log
+python3 - <<'PYCONFIG'
+import json, pathlib
+cfg=json.loads(pathlib.Path("obj-aira/config.status.json").read_text(encoding="utf-8"))
+value=cfg["substs"].get("MOZ_APP_UA_NAME")
+if value != "Firefox":
+    raise SystemExit("Unexpected configured UA product: "+repr(value))
+print("Configured Gecko UA product verified:", value)
+PYCONFIG
 echo "Compiling with $jobs parallel jobs (native and Cargo)."
 ./mach build --jobs "$jobs" 2>&1 | tee aira-build.log
 ./mach package 2>&1 | tee aira-package.log
@@ -30,3 +40,4 @@ python3 "$KIT/verify_build.py" "$src"
 echo "Build identity checked. Windows runtime and compatibility tests still required."
 find obj-aira/dist -type f -iname '*installer*.exe' -print
 echo "Do not publish: unsigned pilot, no maintained update channel."
+

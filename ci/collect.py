@@ -16,7 +16,7 @@ def main(src, out):
     manifest=json.loads((src/"aira-build-manifest.json").read_text(encoding="utf-8"))
     if manifest["edition"]!="clean": raise RuntimeError("Public pipeline accepts only the clean edition")
     out.mkdir(parents=True,exist_ok=False)
-    target=out/"Aira_Browser_8_2_1_PILOTO_Windows_x64.exe"
+    target=out/"Aira_Browser_8_2_2_PILOTO_Windows_x64.exe"
     shutil.copy2(candidates[0],target)
     shutil.copy2(src/"aira-build-manifest.json",out/"source-manifest.json")
     # Supply corresponding modified files and upstream revision for license review.

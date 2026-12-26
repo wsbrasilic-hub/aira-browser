@@ -40,7 +40,16 @@ def changes(src, edition):
     # Identity separation: vendor, app ID and (mozconfig) app name.
     def config(s):
         s=regex_one(s,r'(?m)^([ \t]*imply_option\("MOZ_APP_VENDOR",\s*)"Mozilla"(\))',r'\g<1>"WS Brasil IC"\2',"vendor")
-        return regex_one(s,r'(?m)^([ \t]*imply_option\("MOZ_APP_ID",\s*)"\{ec8030f7-c20a-464f-9b0e-13a3a9e97384\}"(\))',lambda m:m[1]+'"'+ID+'"'+m[2],"App ID")
+        s=regex_one(s,r'(?m)^([ \t]*imply_option\("MOZ_APP_ID",\s*)"\{ec8030f7-c20a-464f-9b0e-13a3a9e97384\}"(\))',lambda m:m[1]+'"'+ID+'"'+m[2],"App ID")
+        # project_flag permits only implied origin, not environment/mozconfig.
+        # Gecko uses this standard UA token with the compiled engine version.
+        if "MOZ_APP_UA_NAME" in s:
+            raise Incompatible("Unexpected pre-existing Gecko UA product declaration")
+        return unique_replace(s,
+            'imply_option("MOZ_APP_VENDOR", "WS Brasil IC")',
+            'imply_option("MOZ_APP_VENDOR", "WS Brasil IC")\n'
+            'imply_option("MOZ_APP_UA_NAME", "Firefox")',
+            "Gecko compatibility project option")
     edit("browser/moz.configure",config)
     # The desktop startup manifest must match our application identity. Without
     # BrowserGlue, the actor registry, session store and other native services
@@ -173,10 +182,6 @@ ac_add_options --disable-updater
 ac_add_options --disable-maintenance-service
 ac_add_options --disable-default-browser-agent
 ac_add_options --enable-update-channel=aira-dev
-# Use the upstream Firefox/Gecko UA format with the actual compiled engine
-# version, not an override or a fabricated version. The app ID, name,
-# installation, profile and visual branding remain independently Áira.
-export MOZ_APP_UA_NAME=Firefox
 export MOZ_APP_REMOTINGNAME=aira
 """
     add("mozconfig.aira",cfg.encode())
