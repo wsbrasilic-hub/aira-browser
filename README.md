@@ -1,6 +1,33 @@
 # Áira Browser — By WS Brasil IC
 ## CI experimental em Windows, edição limpa
 
+### Piloto 8.2 — identidade Áira
+- Base direta do commit de navegação 8.1 aprovado, usando a mesma revisão
+  Gecko `e23cd165345170b3e6c355b50937a8b0247c94d6`. Esta fixação é apenas
+  para reproduzir o piloto visual; versões futuras devem incorporar correções
+  de segurança upstream atualizadas.
+- Folha de estilo integrada à janela nativa: violeta e neutros nas abas e
+  barra, preservando o tema nativo escolhido, temas instalados, alto contraste,
+  janelas privadas, indicadores e comportamento original.
+- Nova página inicial branca por padrão, com tema escuro de alto contraste,
+  marca única, busca, atalhos compactos e personalização. O tema da página
+  inicial e o tema nativo das abas podem ser configurados separadamente.
+- Ativa a preferência padrão `general.useragent.compatMode.firefox` do
+  próprio Gecko. O token de compatibilidade contém a versão do motor;
+  o produto Aira continua identificado, sem falso motor, exportação de
+  credenciais ou alterações na autenticação.
+- O teste local do perfil e o teste Windows do pacote incluem o novo CSS,
+  os temas, o endereço, navegação HTTP/HTTPS e a identificação do motor
+  no cabeçalho e em navigator.userAgent. A tentativa de acessar a página
+  pública do WhatsApp, sem login, registra rejeição explícita ou resultado
+  inconclusivo em caso de indisponibilidade. Nenhum QR code é coletado.
+- O painel visual da página inicial também é testado em um navegador
+  de referência; esse teste não substitui a homologação Gecko.
+
+O piloto 8.2 usa os mesmos identificadores do Áira 8.1 e mantém o modelo
+de preferências e formato de backup existentes. Não substitua instalações
+operacionais até completar a homologação e ter backup dos dados.
+
 Este repositório proposto contém **somente** a edição limpa do kit de
 integração nativa com Gecko. Não contém o código completo do Firefox nem
 binários. Nenhuma informação pessoal, atalho pessoal, senha, cookie ou perfil
@@ -10,7 +37,7 @@ do navegador será enviada. A edição pessoal permanece fora deste repositório
 1. Criar o repositório público de código (somente este diretório, não o kit pessoal).
 2. A validação leve inicia no envio inicial e em mudanças relevantes. Também pode ser iniciada em Actions → Áira — CI Windows (piloto) → Run workflow.
 3. Escolher **check**, que baixa apenas os arquivos necessários da branch
-   oficial release, testa compatibilidade do patch e registra o SHA real.
+   oficial, fixa a revisão validada deste piloto, testa o patch e registra o SHA.
    Se um marcador divergir, não contornar a falha: ajustar o patch e testar.
 4. Somente após aprovação do check, escolher **build**. Revalida a fonte,
    usa o SHA daquela execução, baixa MozillaBuild, compila e empacota de
@@ -22,8 +49,9 @@ do navegador será enviada. A edição pessoal permanece fora deste repositório
 
 Não colocar chaves, tokens, senhas, certificados ou configurações pessoais
 no repositório. Não usar runners pagos, larger runners ou máquina da loja.
-O build Windows está restrito a repositório público; não existe build
-pesado automático por push, agendamento ou distribuição automática.
+O build Windows está restrito a repositório público. O build pesado exige
+disparo manual ou o commit de piloto explicitamente autorizado; não há
+agendamento, distribuição ou atualização automática.
 O GitHub documenta uso gratuito de runners padrão públicos, mas os limites
 de recursos e armazenamento devem ser conferidos antes do primeiro build.
 O perfil de uso do GitHub pode ter outras cobranças independentes deste fluxo.
@@ -58,3 +86,4 @@ A interface e identidade Áira são distintas. Não é uma extensão.
 - https://source.firefox.dev/docs/browser/installer/windows/installer/InstallerBuild.html
 - https://docs.github.com/en/actions/concepts/billing-and-usage
 - https://www.mozilla.org/en-US/MPL/2.0/
+

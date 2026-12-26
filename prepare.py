@@ -95,8 +95,15 @@ def changes(src, edition):
          lambda s:regex_one(s,r"(?m)^(pages\s*=\s*\[)\s*$",r"\1\n    'aira',","about registration"))
     def jar(s):
         entries="\n".join(f"  content/browser/aira/{n} (content/aira/{n})" for n in ("index.html","style.css","app.mjs","model.mjs","edition.mjs","aira.png"))
+        entries += "\n  content/browser/aira-chrome.css (content/aira-chrome.css)"
         return regex_one(s,r"(?m)^(browser\.jar:)\s*$",lambda m:m[1]+"\n"+entries+"\n","jar packaging")
     edit("browser/base/jar.mn",jar)
+    # A packaged native browser stylesheet, separate from the unprivileged home.
+    # Native chrome commands and identity/permission controls are untouched.
+    edit("browser/base/content/browser.xhtml",lambda s:unique_replace(s,
+        "</head>", '  <link rel="stylesheet" href="chrome://browser/content/aira-chrome.css" />\n</head>',
+        "native chrome stylesheet"))
+    add("browser/base/content/aira-chrome.css",(HERE/"assets/native/aira-chrome.css").read_bytes())
     for n in ("index.html","style.css","app.mjs","model.mjs","aira.png"):
         data=(HERE/"home"/n).read_bytes()
         if n=="index.html": data=native_html(data.decode()).encode()
@@ -116,7 +123,15 @@ def changes(src, edition):
         'var gInitialPages = [\n  "about:blank",',
         'var gInitialPages = [\n  "about:aira",\n  "about:blank",',
         "initial page recognition"))
-    edit("browser/app/profile/firefox.js",lambda s:regex_one(s,r'^(\s*pref\("browser\.startup\.homepage",\s*)"about:home"(\);)',r'\g<1>"about:aira"\2',"homepage"))
+    def desktop_prefs(s):
+        s=regex_one(s,r'^(\s*pref\("browser\.startup\.homepage",\s*)"about:home"(\);)',r'\g<1>"about:aira"\2',"homepage")
+        if re.search(r'pref\("general\.useragent\.compatMode\.firefox"',s):
+            raise Incompatible("Unexpected existing Gecko compatibility preference in desktop defaults")
+        # Use Gecko's existing compatibility product token, versioned by the
+        # actual engine. Aira remains in the user-agent; no override or fake
+        # engine, no changes to authentication or site security.
+        return s+'\n// Aira: native Gecko compatibility token.\npref("general.useragent.compatMode.firefox", true);\n'
+    edit("browser/app/profile/firefox.js",desktop_prefs)
     # Copy the upstream unofficial branding build scaffolding. All content is
     # derived from the source clone; copyright/license notices are preserved.
     branding=src/"browser/branding/unofficial"
@@ -201,3 +216,4 @@ if __name__=="__main__":
     a=p.parse_args()
     try:apply(a.source,a.edition,a.check)
     except (Incompatible,subprocess.CalledProcessError,OSError) as e:sys.exit(str(e))
+

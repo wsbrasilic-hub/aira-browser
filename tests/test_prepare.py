@@ -13,6 +13,7 @@ class Overlay(unittest.TestCase):
    "browser/components/about/AboutRedirector.cpp":"static const RedirEntry kRedirMap[] = {\n};\n",
    "browser/components/about/components.conf":"pages = [\n    'downloads',\n]\n",
    "browser/base/content/browser.js":'var gInitialPages = [\n  "about:blank",\n  "about:home",\n];\n',
+   "browser/base/content/browser.xhtml":'<html><head></head><body/></html>',
    "browser/base/jar.mn":"browser.jar:\n% content browser %content/browser/ contentaccessible=yes\n",
    "browser/modules/AboutNewTab.sys.mjs":'const ABOUT_URL = "about:newtab";\nexport const AboutNewTab = {\n  get newTabURL() {\n    return this._newTabURL;\n  },\n};\n',
    "browser/app/profile/firefox.js":'pref("browser.startup.homepage", "about:home");\n',
@@ -69,6 +70,16 @@ class Overlay(unittest.TestCase):
   file=self.root/"browser/modules/AboutNewTab.sys.mjs";file.write_text("new architecture")
   with self.assertRaises(p.Incompatible):p.changes(self.root,"clean")
   self.assertFalse((self.root/"browser/base/content/aira").exists())
+ def test_native_appearance_and_compatibility(self):
+  c=p.changes(self.root,"clean")
+  self.assertIn(b'chrome://browser/content/aira-chrome.css', c["browser/base/content/browser.xhtml"])
+  self.assertIn(b'content/browser/aira-chrome.css (content/aira-chrome.css)',c["browser/base/jar.mn"])
+  self.assertIn(b'--aira-brand-revision: 8.2', c["browser/base/content/aira-chrome.css"])
+  self.assertIn(b'forced-colors: none', c["browser/base/content/aira-chrome.css"])
+  self.assertIn(b'privatebrowsingmode', c["browser/base/content/aira-chrome.css"])
+  prefs=c["browser/app/profile/firefox.js"]
+  self.assertIn(b'pref("general.useragent.compatMode.firefox", true);',prefs)
+  self.assertNotIn(b'general.useragent.override',prefs)
  def test_no_extension_flags(self):
   c=p.changes(self.root,"clean")
   self.assertNotIn(b"--disable-sandbox",c["mozconfig.aira"]);self.assertNotIn(b"artifact",c["mozconfig.aira"].split(b"\n",1)[1]);self.assertNotIn(b"load-extension",c["mozconfig.aira"])
@@ -76,3 +87,4 @@ class Overlay(unittest.TestCase):
   (self.root/"mozconfig.aira").write_text("existing")
   with self.assertRaises(p.Incompatible):p.changes(self.root,"clean")
 if __name__=="__main__":unittest.main()
+

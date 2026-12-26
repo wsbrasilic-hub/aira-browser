@@ -1,7 +1,7 @@
 name: Áira — CI Windows (piloto)
 on:
   push:
-    branches: [main, "fix/aira-8-1-navigation"]
+    branches: [main, "fix/aira-8-1-navigation", "feature/aira-8-2-identidade"]
     paths:
       - ".github/workflows/aira.yml"
       - "ci/**"
@@ -38,6 +38,18 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p 'test_*.py'
           node --test tests/*.test.mjs
+      - name: Testar página inicial em navegador de referência
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.62.1
+          CHROMIUM="$(command -v google-chrome)" node tests/browser-test.cjs
+      - name: Guardar prévias de layout
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: previa-visual-8-2
+          path: tests/preview-*.png
+          if-no-files-found: ignore
+          retention-days: 2
       - name: Testar integração na fonte oficial
         id: source
         run: |
@@ -59,7 +71,8 @@ jobs:
       github.event.repository.visibility == 'public' &&
       ((github.event_name == 'workflow_dispatch' && inputs.mode == 'build') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'AIRA_BUILD_PILOT_20261225_8_1_SORTED') ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/fix/aira-8-1-navigation' && github.event.head_commit.message == 'AIRA_TEST_NAVIGATION_20261225'))
+      (github.event_name == 'push' && github.ref == 'refs/heads/fix/aira-8-1-navigation' && github.event.head_commit.message == 'AIRA_TEST_NAVIGATION_20261225') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/feature/aira-8-2-identidade' && github.event.head_commit.message == 'AIRA_BUILD_8_2_IDENTIDADE_20261226'))
     runs-on: windows-2025
     timeout-minutes: 350
     steps:
@@ -125,14 +138,15 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: diagnostico-nativo-8-1-navegacao
+          name: diagnostico-nativo-8-2
           path: native-diagnostics/
           if-no-files-found: ignore
           retention-days: 5
       - name: Disponibilizar piloto unsigned (não é release)
         uses: actions/upload-artifact@v4
         with:
-          name: Aira-Windows-x64-PILOTO-NAO-PRODUCAO
+          name: Aira-8-2-Windows-x64-PILOTO-NAO-PRODUCAO
           path: pilot-output/
           if-no-files-found: error
           retention-days: 2
+

@@ -1,0 +1,30 @@
+/* Áira 8.2 — native desktop appearance, not a content or user stylesheet.
+ * Keep Gecko's native control layout, security indicators, keyboard focus,
+ * private windows, installed custom themes and contrast modes intact. */
+:root[windowtype="navigator:browser"] {
+  --aira-brand-revision: 8.2;
+}
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  :root[windowtype="navigator:browser"]:is([theme-in-app], :not([lwtheme])):not([privatebrowsingmode], [mini-window], [popup-window]) {
+    --aira-violet: light-dark(#7045bd, #c0a7ff);
+    --toolbox-background-image: none;
+    --toolbox-background-color: light-dark(#f2eef9, #1d1928);
+    --toolbox-background-color-inactive: light-dark(#f4f1f8, #201e28);
+    --toolbox-text-color: light-dark(#302741, #eee9fb);
+    --toolbox-text-color-inactive: light-dark(#544961, #c4b9d4);
+    --toolbar-background-color: light-dark(#ffffff, #24212e);
+    --toolbar-text-color: light-dark(#302741, #f2edf9);
+    --toolbarbutton-icon-fill: currentColor;
+    --toolbar-field-background-color: light-dark(#f7f5fa, #302b3c);
+    --toolbar-field-text-color: light-dark(#292239, #f2edf9);
+    --toolbar-field-border-color: light-dark(#ded5eb, #514759);
+    --toolbar-field-border-color-focus: var(--aira-violet);
+    --chrome-content-separator-color: light-dark(#e6deef, #3f354c);
+    --tab-background-color-selected: light-dark(#ffffff, #30283e);
+    --tab-text-color-selected: light-dark(#37234f, #f2eaff);
+    --tab-border-color-selected: var(--aira-violet);
+    --tab-border-color-selected-leading: var(--aira-violet);
+    --tab-border-color-selected-trailing: var(--aira-violet);
+    --tab-border-radius: 9px;
+  }
+}

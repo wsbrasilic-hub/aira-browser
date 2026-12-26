@@ -1,6 +1,8 @@
 """Real packaged Gecko smoke diagnostic; disposable CI profiles and local test data only."""
 import hashlib
 import http.server
+import html
+import re
 import json
 import os
 from pathlib import Path
@@ -26,7 +28,10 @@ def result(name, value):
 
 class Fixture(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        body = b'<!doctype html><meta charset=utf-8><title>Aira CI fixture</title><p id="ok">Native test</p><script>document.body.dataset.js="ok"</script>'
+        agent = html.escape(self.headers.get("User-Agent", ""), quote=True)
+        body = ('<!doctype html><meta charset=utf-8><title>Aira CI fixture</title>'
+                '<body data-agent="' + agent + '"><p id="ok">Native test</p>'
+                '<script>document.body.dataset.js="ok"</script>').encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -80,6 +85,10 @@ class Browser:
         return self.cmd("POST", "/execute/sync", {"script": js, "args": args or []})
     def context(self, ctx):
         return self.cmd("POST", "/moz/context", {"context": ctx})
+    def screenshot(self, name):
+        import base64
+        data = self.cmd("GET", "/screenshot")
+        (OUT / name).write_bytes(base64.b64decode(data))
     def close(self):
         if self.session:
             try: self.cmd("DELETE", "")
@@ -91,7 +100,8 @@ let store;
 try { localStorage.setItem("aira-ci", "ok"); store={ok:localStorage.getItem("aira-ci")==="ok"}; localStorage.removeItem("aira-ci"); }
 catch (e) {store={ok:false,name:e.name,message:e.message};}
 return {href: location.href, origin: location.origin, title: document.title,
-        js: document.body?.dataset.js || null, storage: store, userAgent: navigator.userAgent};
+        js: document.body?.dataset.js || null, storage: store, userAgent: navigator.userAgent,
+        headerUserAgent: document.body?.dataset.agent || null};
 """
 INTERNAL = r"""
 const b = window.gBrowser.selectedBrowser, u = window.gURLBar;
@@ -161,6 +171,44 @@ def main():
                 browser.context("content")
                 return web
             check(browser, "home", home)
+            def appearance():
+                browser.context("chrome")
+                chrome = browser.script("""
+                    const root = document.documentElement;
+                    const css = getComputedStyle(root);
+                    return {
+                        marker: css.getPropertyValue("--aira-brand-revision").trim(),
+                        source: !!document.querySelector('link[href="chrome://browser/content/aira-chrome.css"]'),
+                        violet: css.getPropertyValue("--aira-violet").trim(),
+                        addressBar: !!window.gURLBar?.inputField,
+                        securityIndicator: !!document.getElementById("identity-box"),
+                        compatPref: Services.prefs.getBoolPref("general.useragent.compatMode.firefox", false)
+                    };
+                """)
+                browser.context("content")
+                browser.url("about:aira")
+                for _ in range(24):
+                    if browser.script('return document.documentElement.dataset.storage') == "ready": break
+                    time.sleep(.25)
+                def theme(value):
+                    browser.script('let e=document.getElementById("theme");e.value=arguments[0];e.dispatchEvent(new Event("change",{bubbles:true}));', [value])
+                    for _ in range(24):
+                        if browser.script('return document.documentElement.dataset.storage') == "ready": break
+                        time.sleep(.25)
+                    return browser.script("""
+                        return {theme: document.documentElement.dataset.theme,
+                            background: getComputedStyle(document.body).backgroundColor,
+                            fits: document.documentElement.scrollWidth <= innerWidth,
+                            heading: document.getElementById("greeting").textContent,
+                            button: getComputedStyle(document.querySelector(".primary")).backgroundColor};
+                    """)
+                chrome["light"] = theme("light")
+                browser.screenshot("aira-home-light.png")
+                chrome["dark"] = theme("dark")
+                browser.screenshot("aira-home-dark.png")
+                chrome["restored"] = theme("light")
+                return chrome
+            check(browser, "appearance", appearance)
             def direct():
                 browser.context("content"); browser.url(page)
                 web = browser.script(WEB)
@@ -217,6 +265,28 @@ def main():
                 browser.context("content")
                 return web
             check(browser, "https", https)
+            # Public login entry page only; never use a real account or capture
+            # a QR code. Network/site challenges are reported as inconclusive.
+            def whatsapp():
+                browser.context("content")
+                try:
+                    browser.url("https://web.whatsapp.com/")
+                except Exception as exc:
+                    return {"status": "inconclusive", "reason": str(exc)[:400]}
+                for _ in range(15):
+                    snapshot = browser.script("""
+                        const text=(document.body?.innerText || "").toLowerCase();
+                        return {href: location.href, title: document.title,
+                          unsupported: /browser not supported|navegador não (é )?compatível|whatsapp works with|whatsapp funciona no/.test(text),
+                          login: /link with phone number|entrar com número de telefone|log in to whatsapp|scan the qr code|escaneie o código qr|conectar um aparelho/.test(text)};
+                    """)
+                    if snapshot["unsupported"]:
+                        return {"status": "unsupported", "title": snapshot["title"]}
+                    if snapshot["login"]:
+                        return {"status": "login_entry", "title": snapshot["title"]}
+                    time.sleep(1)
+                return {"status":"inconclusive", "title":snapshot["title"]}
+            check(browser, "whatsapp_public_entry", whatsapp)
         finally:
             browser.close()
             proc.terminate()
@@ -249,5 +319,19 @@ if __name__ == "__main__":
                 bar.get("page", {}).get("js") != "ok"):
             failures.append("address bar navigation (" + name + ")")
     if not secure.get("href", "").startswith("https://example.com/"): failures.append("HTTPS navigation")
+    appearance = RESULTS.get("appearance", {})
+    if (appearance.get("marker") != "8.2" or not appearance.get("source") or
+        not appearance.get("addressBar") or not appearance.get("securityIndicator") or
+        not appearance.get("compatPref") or not appearance.get("violet") or
+        appearance.get("light", {}).get("background") != "rgb(255, 255, 255)" or
+        appearance.get("dark", {}).get("background") != "rgb(23, 20, 31)" or
+        not appearance.get("light", {}).get("fits") or not appearance.get("dark", {}).get("fits")):
+        failures.append("native appearance and basic theme validation")
+    agent = direct.get("userAgent", "")
+    if not re.search(r"Gecko/\d+ Firefox/\d+(?:\.\d+)* Aira/\d+", agent) or direct.get("headerUserAgent") != agent:
+        failures.append("native Gecko-compatible user-agent with distinct Aira product token")
+    if RESULTS.get("whatsapp_public_entry", {}).get("status") == "unsupported":
+        failures.append("WhatsApp public entry explicitly rejects browser")
     result("acceptance", {"passed": not failures, "failures": failures})
     if failures: sys.exit(1)
+
