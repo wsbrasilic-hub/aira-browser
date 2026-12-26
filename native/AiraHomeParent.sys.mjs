@@ -1,5 +1,5 @@
 /* Áira profile-local preferences. No passwords, cookies, history or browser APIs. */
-import { validateAiraState } from "resource:///actors/AiraHomeState.sys.mjs";
+import { validateAiraState, encodeAiraState } from "resource:///actors/AiraHomeState.sys.mjs";
 const PREF = "browser.aira.home.state.v1";
 export class AiraHomeParent extends JSWindowActorParent {
   receiveMessage(message) {
@@ -18,10 +18,11 @@ export class AiraHomeParent extends JSWindowActorParent {
       return { ok: true, state: raw ? validateAiraState(raw) : null };
     }
     if (message.name === "AiraHome:Save") {
-      const state = validateAiraState(message.data?.state);
+      const state = encodeAiraState(message.data?.state);
       Services.prefs.setStringPref(PREF, JSON.stringify(state));
       return { ok: true };
     }
     throw new Error("Aira home actor: unknown operation");
   }
 }
+

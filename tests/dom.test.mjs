@@ -27,3 +27,13 @@ test("simulated DOM: edits, space, settings, persists, search",()=>{
  ids.query.value="javascript:alert(1)";submit("search");assert.equal(location.last,null);
  ids.query.value="https://example.com";submit("search");assert.equal(location.last,"https://example.com/");
 });
+
+
+test("panel toggle, duplicate space selection, and manual update center",()=>{
+ assert.equal(ids.sidebar.hidden,false);ids.sidebarToggle.click();assert.equal(ids.sidebar.hidden,true);
+ assert.equal(JSON.parse(store.get("aira-home-8")).panel,"hidden");
+ ids.sidebarToggle.click();assert.equal(ids.sidebar.hidden,false);
+ ids.railSpaces.children[1].click();assert.equal(ids.tiles.children[0].className,"empty");
+ ids.railSpaces.children[0].click();assert.equal(ids.tiles.children[0].className,"tile");
+ ids.railUpdates.click();assert.equal(ids.updateCenter.open,true);
+});

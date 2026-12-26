@@ -18,7 +18,8 @@ export function validateAiraState(raw) {
   }
   const result = {
     name: str(input.name, 40),
-    theme: choice(input.theme, ["light", "dark", "system"]),
+    theme: choice(input.theme, ["light", "dark", "violet", "system"]) === "dark" && input.palette === "violet" ? "violet" : input.theme,
+    panel: input.panel === undefined ? "shown" : choice(input.panel, ["shown", "hidden"]),
     density: choice(input.density, ["compact", "cards"]),
     engine: choice(input.engine, ["google", "duckduckgo", "bing"]),
     space: choice(input.space, KEYS),
@@ -40,4 +41,13 @@ export function validateAiraState(raw) {
     });
   }
   return result;
+}
+
+
+/* Store violet as a compatible dark theme plus an optional palette. This lets
+ * the 8.2.2 validator read all existing shortcuts after a rollback. */
+export function encodeAiraState(raw) {
+  const state = validateAiraState(raw);
+  if (state.theme === "violet") return {...state, theme: "dark", palette: "violet"};
+  return state;
 }

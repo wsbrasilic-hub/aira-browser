@@ -1,6 +1,33 @@
 # Áira Browser — By WS Brasil IC
 ## CI experimental em Windows, edição limpa
 
+### Áira 8.3 RC — candidata à distribuição, não é uma versão de produção
+- Base 8.2.2 preservada integralmente no motor e na identidade do perfil, em
+  branch separada. O usuário confirmou WhatsApp Business, envio de áudio e
+  notificações na 8.2.2; a 8.3 precisa repetir sua homologação.
+- Menu nativo com glifo da Áira nos temas padrão, mantendo o menu Gecko,
+  estados, indicadores, permissões e aparência de temas personalizados e
+  janelas privadas. Nova aba com painel recolhível, espaços, temas claro,
+  escuro e violeta, atalhos e acesso à central de atualizações manual.
+  O painel personalizado existe somente na página inicial; durante a
+  navegação o usuário pode usar os recursos de barra lateral nativos.
+- O painel e o tema da página inicial são preferências locais. O modelo
+  aceita backups e preferências 8.2.2 sem apagar atalhos; o violeta é
+  persistido como tema escuro com paleta opcional para permitir rollback. A edição limpa
+  inicia sem dados pessoais; a edição personalizada usa importação local.
+- O gerenciamento de recursos utiliza as páginas nativas about:processes
+  e about:unloads; não há limitador artificial de RAM/CPU. Nenhum código
+  altera autenticação, UA compatível, hardware, APIs Web ou sandbox.
+- Central manual aponta para Actions, sem download ou execução automática.
+  O verificador nativo exige confirmação da tela pública de login do
+  WhatsApp; falha ou resultado inconclusivo bloqueia o artefato.
+- Antes de uma versão estável: revisão de segurança da revisão Gecko usada,
+  política contínua de correções, assinatura Authenticode verificável,
+  canal autenticado próprio de atualização, licenças, instalação/upgrade
+  com backup, Google, WhatsApp completo, câmera, chamadas e operação da loja.
+  A RC não resolve esses requisitos por si só. Não distribuir em produção.
+
+
 ### Piloto 8.2.2 — identidade Áira e compatibilidade Gecko
 - Base direta do commit de navegação 8.1 aprovado, usando a mesma revisão
   Gecko `e23cd165345170b3e6c355b50937a8b0247c94d6`. Esta fixação é apenas

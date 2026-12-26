@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {validateAiraState} from "../native/AiraHomeState.sys.mjs";
+import {validateAiraState,encodeAiraState} from "../native/AiraHomeState.sys.mjs";
 import {defaults} from "../home/model.mjs";
 test("native storage accepts only bounded preferences",()=>{
  const d=defaults();
@@ -20,4 +20,19 @@ test("reject malformed, privileged URLs and large messages",()=>{
  assert.throws(()=>validateAiraState(JSON.stringify(d)));
  assert.throws(()=>validateAiraState("x".repeat(550001)));
  assert.throws(()=>validateAiraState("{}"));
+});
+
+
+test("native validator handles v8.2.2 preferences and v8.3 theme/panel",()=>{
+ const old=defaults();delete old.panel;assert.equal(validateAiraState(JSON.stringify(old)).panel,"shown");
+ const v={...defaults(),theme:"violet",panel:"hidden"};assert.equal(validateAiraState(JSON.stringify(v)).panel,"hidden");assert.equal(validateAiraState(JSON.stringify(v)).theme,"violet");
+ assert.throws(()=>validateAiraState(JSON.stringify({...v,panel:"invalid"})));
+});
+
+test("violet storage retains 8.2.2-compatible theme on rollback",()=>{
+ const v={...defaults(),theme:"violet",panel:"hidden"};
+ v.shortcuts.work.push({name:"Exemplo",url:"https://example.com/",symbol:"EX",color:"purple"});
+ const raw=encodeAiraState(JSON.stringify(v));assert.equal(raw.theme,"dark");assert.equal(raw.palette,"violet");
+ assert.deepEqual(validateAiraState(JSON.stringify(raw)),v);
+ assert.equal(raw.shortcuts.work.length,1);
 });

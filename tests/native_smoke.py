@@ -177,8 +177,13 @@ def main():
                 chrome = browser.script("""
                     const root = document.documentElement;
                     const css = getComputedStyle(root);
+                    const menu = document.getElementById("PanelUI-menu-button");
+                    const glyph = menu?.querySelector(".toolbarbutton-icon");
                     return {
                         marker: css.getPropertyValue("--aira-brand-revision").trim(),
+                        menuImage: menu ? getComputedStyle(menu).listStyleImage : null,
+                        menuGlyph: glyph ? getComputedStyle(glyph).listStyleImage : null,
+                        nativeMenu: !!menu && !!document.getElementById("appMenu-popup"),
                         source: !!document.querySelector('link[href="chrome://browser/content/aira-chrome.css"]'),
                         violet: css.getPropertyValue("--aira-violet").trim(),
                         addressBar: !!window.gURLBar?.inputField,
@@ -207,7 +212,22 @@ def main():
                 browser.screenshot("aira-home-light.png")
                 chrome["dark"] = theme("dark")
                 browser.screenshot("aira-home-dark.png")
+                chrome["violet"] = theme("violet")
+                browser.screenshot("aira-home-violet.png")
                 chrome["restored"] = theme("light")
+                browser.script('document.getElementById("sidebarToggle").click()')
+                for _ in range(24):
+                    if browser.script('return document.documentElement.dataset.storage') == "ready": break
+                    time.sleep(.25)
+                browser.cmd("POST", "/refresh", {})
+                for _ in range(24):
+                    if browser.script('return document.documentElement.dataset.storage') == "ready": break
+                    time.sleep(.25)
+                chrome["panelPersisted"] = browser.script('return document.getElementById("sidebar").hidden && document.documentElement.dataset.panel === "hidden"')
+                browser.script('document.getElementById("sidebarToggle").click()')
+                browser.script('document.getElementById("updates").click()')
+                chrome["manualUpdates"] = browser.script('return document.getElementById("updateCenter").open && document.querySelector("#updateCenter a").href === "https://github.com/wsbrasilic-hub/aira-browser/actions"')
+                browser.script('document.getElementById("updateCenter").close()')
                 return chrome
             check(browser, "appearance", appearance)
             def direct():
@@ -321,8 +341,12 @@ if __name__ == "__main__":
             failures.append("address bar navigation (" + name + ")")
     if not secure.get("href", "").startswith("https://example.com/"): failures.append("HTTPS navigation")
     appearance = RESULTS.get("appearance", {})
-    if (appearance.get("marker") != "8.2" or not appearance.get("source") or
+    if (appearance.get("marker") != "8.3" or not appearance.get("source") or
         not appearance.get("addressBar") or not appearance.get("securityIndicator") or
+        not appearance.get("nativeMenu") or
+        "aira/aira.png" not in ((appearance.get("menuGlyph") or "") + (appearance.get("menuImage") or "")) or
+        not appearance.get("panelPersisted") or not appearance.get("manualUpdates") or
+        appearance.get("violet", {}).get("background") != "rgb(36, 25, 54)" or
         appearance.get("overridePref") is not False or not appearance.get("violet") or
         appearance.get("light", {}).get("background") != "rgb(255, 255, 255)" or
         appearance.get("dark", {}).get("background") != "rgb(23, 20, 31)" or
@@ -337,8 +361,8 @@ if __name__ == "__main__":
     result("engine_ua", ua)
     if not ua["passed"]:
         failures.append("standard Gecko UA and actual compiled version: " + ua["reason"])
-    if RESULTS.get("whatsapp_public_entry", {}).get("status") == "unsupported":
-        failures.append("WhatsApp public entry explicitly rejects browser")
+    if RESULTS.get("whatsapp_public_entry", {}).get("status") != "login_entry":
+        failures.append("WhatsApp public entry not confirmed: " + str(RESULTS.get("whatsapp_public_entry", {}).get("status")))
     result("acceptance", {"passed": not failures, "failures": failures})
     if failures: sys.exit(1)
 

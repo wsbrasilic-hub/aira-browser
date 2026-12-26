@@ -16,7 +16,7 @@ def main(src, out):
     manifest=json.loads((src/"aira-build-manifest.json").read_text(encoding="utf-8"))
     if manifest["edition"]!="clean": raise RuntimeError("Public pipeline accepts only the clean edition")
     out.mkdir(parents=True,exist_ok=False)
-    target=out/"Aira_Browser_8_2_2_PILOTO_Windows_x64.exe"
+    target=out/"Aira_Browser_8_3_RC_Windows_x64.exe"
     shutil.copy2(candidates[0],target)
     shutil.copy2(src/"aira-build-manifest.json",out/"source-manifest.json")
     # Supply corresponding modified files and upstream revision for license review.
@@ -27,7 +27,7 @@ def main(src, out):
             z.write(full,path)
     (out/"SHA256SUMS.txt").write_text("".join(f"{sha(p)}  {p.name}\n" for p in sorted(out.iterdir())),encoding="utf-8")
     (out/"NAO-USAR-EM-PRODUCAO.txt").write_text(
-        "PILOTO DE ENGENHARIA: sem assinatura, sem canal próprio de atualização, "
+        "CANDIDATA DE ENGENHARIA 8.3 RC: sem assinatura, sem canal automático autenticado, "
         "sem homologação de compatibilidade. Não use em computadores de atendimento ou contas reais.\n",
         encoding="utf-8")
     print("Offline installer collected after native smoke gate; full compatibility and security review still required.")

@@ -5,7 +5,7 @@ export const KEYS=["work","exata","personal"];
 export const LIMIT=32;
 export const text=(x,max)=>typeof x==="string"?x.trim().slice(0,max):"";
 export function defaults(){
- return {name:DEFAULT_NAME,theme:"light",density:"compact",engine:"google",space:"work",spaces:DEFAULT_SPACES.map(x=>({...x})),shortcuts:Object.fromEntries(KEYS.map(k=>[k,(DEFAULT_SHORTCUTS[k]||[]).map(([name,url,symbol,color])=>({name,url,symbol,color}))]))}
+ return {name:DEFAULT_NAME,theme:"light",panel:"shown",density:"compact",engine:"google",space:"work",spaces:DEFAULT_SPACES.map(x=>({...x})),shortcuts:Object.fromEntries(KEYS.map(k=>[k,(DEFAULT_SHORTCUTS[k]||[]).map(([name,url,symbol,color])=>({name,url,symbol,color}))]))}
 }
 export function webURL(value){
  if(typeof value!=="string"||value.length>4096)return null;
@@ -33,7 +33,7 @@ function unique(items){
 }
 export function cleanModel(input){
  const d=defaults(),v=input&&typeof input==="object"?input:{};
- const out={name:typeof v.name==="string"?text(v.name,40):d.name,theme:["light","dark","system"].includes(v.theme)?v.theme:d.theme,density:["compact","cards"].includes(v.density)?v.density:d.density,engine:Object.hasOwn(ENGINES,v.engine)?v.engine:d.engine,space:KEYS.includes(v.space)?v.space:d.space,spaces:[],shortcuts:{}};
+ const out={name:typeof v.name==="string"?text(v.name,40):d.name,theme:["light","dark","violet","system"].includes(v.theme)?v.theme:d.theme,panel:["shown","hidden"].includes(v.panel)?v.panel:d.panel,density:["compact","cards"].includes(v.density)?v.density:d.density,engine:Object.hasOwn(ENGINES,v.engine)?v.engine:d.engine,space:KEYS.includes(v.space)?v.space:d.space,spaces:[],shortcuts:{}};
  for(const k of KEYS){
   const orig=d.spaces.find(x=>x.id===k),s=Array.isArray(v.spaces)?v.spaces.find(x=>x?.id===k):null;
   out.spaces.push({...orig,label:text(s?.label,24)||orig.label});
@@ -46,3 +46,4 @@ export function importModel(x){
  return cleanModel(x.data);
 }
 export function exportModel(x){return {format:"aira8",version:1,data:cleanModel(x)}}
+

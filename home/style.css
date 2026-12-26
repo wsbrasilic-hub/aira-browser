@@ -1,4 +1,4 @@
-/* Áira Browser 8.2 — original, offline-first home. */
+/* Áira Browser 8.3 — original, offline-first home. */
 :root {
   font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
   color-scheme: light;
@@ -122,3 +122,71 @@ dd { margin: 0; color: var(--accent); font-size: 12px; overflow-wrap: anywhere; 
   dl { grid-template-columns: 1fr; gap: 4px } dd { margin-bottom: 8px }
 }
 @media (max-height: 680px) { main { margin-top: 20px; padding-bottom: 22px } .workspace { margin-top: 24px } }
+
+/* Áira 8.3: a restrained native-style workspace, no external assets. */
+:root[data-theme=violet] {
+  color-scheme: dark;
+  --bg: #241936; --ink: #faf4ff; --muted: #cfc0e5;
+  --card: #302142; --surface: #2b203d; --border: #554267;
+  --accent: #d2b9ff; --accent-soft: #4c3568; --primary: #d2b9ff;
+  --primary-hover: #e4d3ff; --on-primary: #2c1c42; --danger: #ffb2c6;
+  --shadow: 0 12px 36px #09041235;
+}
+header { align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); min-height: 62px; padding: 12px 24px }
+.header-brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 23px; letter-spacing: -1.2px; line-height: 1 }
+.header-brand img { width: 29px; height: 29px; object-fit: contain }
+#sidebarToggle[aria-expanded=true] { background: var(--accent-soft); color: var(--accent) }
+.layout { flex: 1; display: grid; grid-template-columns: 208px minmax(0,1fr); min-width: 0; }
+:root[data-panel=hidden] .layout { grid-template-columns: minmax(0,1fr) }
+.sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 21px 12px 14px; min-width: 0; display: flex; flex-direction: column; gap: 5px }
+.sidebar-heading { color: var(--muted); font-size: 11px; font-weight: 700; padding: 0 10px 8px; text-transform: uppercase; letter-spacing: .08em }
+.rail-spaces { display: grid; gap: 4px }
+.rail-spaces button, .rail-action { display: flex; gap: 10px; align-items: center; width: 100%; min-width: 0; text-align: left; background: transparent; border: 0; border-radius: 9px; padding: 9px; font-size: 13px; font-weight: 600; color: var(--muted) }
+.rail-spaces button:hover, .rail-action:hover { background: var(--accent-soft); color: var(--accent) }
+.rail-spaces button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent) }
+.rail-symbol { width: 30px; height: 30px; background: var(--card); color: var(--accent); border: 1px solid var(--border); border-radius: 8px; font-size: 11px; display: grid; place-items: center; flex: none; font-weight: 800 }
+.rail-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.rail-action span { width: 30px; flex: none; text-align: center; font-size: 19px; line-height: 1.2; color: var(--accent) }
+.sidebar-divider { height: 1px; background: var(--border); margin: 12px 8px }
+.rail-bottom { margin-top: auto }
+main { min-width: 0; margin-top: clamp(26px,7vh,75px); align-self: start }
+.hero-brand { gap: 15px }
+.hero-brand img { width: 76px; height: 76px; filter: drop-shadow(0 7px 16px #7045bd19) }
+.wordmark { font-size: 67px }
+.search { border-radius: 16px; padding: 7px 8px 7px 19px }
+.workspace { margin-top: 38px }
+.empty { padding: 21px 12px }
+footer { border-top: 1px solid var(--border) }
+.update-version { display: flex; align-items: center; gap: 14px; padding: 15px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface) }
+.update-version img { width: 44px; height: 44px }
+.update-version p { margin: 2px 0 0; font-size: 12px }
+.update-version strong { font-size: 15px }
+@media (max-width: 1050px) {
+ .layout { grid-template-columns: 174px minmax(0,1fr) }
+ :root[data-density=compact] .tiles { grid-template-columns: repeat(4,minmax(0,1fr)) }
+ .tiles { grid-template-columns: repeat(3,minmax(0,1fr)) }
+}
+@media (max-width: 760px) {
+ header { padding: 10px 12px; gap: 6px }
+ header nav { gap: 2px; justify-content: flex-end }
+ header .subtle { padding: 7px 7px; font-size: 12px }
+ .header-brand { font-size: 20px }
+ .header-brand img { width: 24px; height: 24px }
+ .layout { grid-template-columns: minmax(0,1fr) }
+ .sidebar { border-right: 0; border-bottom: 1px solid var(--border); padding: 9px 13px; flex-direction: row; align-items: center; overflow-x: auto; gap: 8px }
+ .sidebar-heading, .sidebar-divider, .rail-bottom, .rail-action { display: none }
+ .rail-spaces { display: flex; min-width: max-content; }
+ .rail-spaces button { padding: 4px 8px; white-space: nowrap }
+ .rail-symbol { width: 25px; height: 25px }
+ main { margin-top: 25px; width: calc(100% - 32px) }
+ .hero-brand img { width: 56px; height: 56px }
+ .wordmark { font-size: 52px }
+ .tiles, :root[data-density=compact] .tiles { grid-template-columns: repeat(2,minmax(0,1fr)) }
+ footer { align-items: flex-start; padding-inline: 12px; flex-wrap: wrap }
+ footer nav { gap: 0 }
+}
+@media (max-height: 680px) { main { margin-top: 20px; padding-bottom: 22px } .workspace { margin-top: 22px } }
+@media (forced-colors: active) {
+ .sidebar, .rail-spaces button, .search, .tile, .rail-action, .update-version { border: 1px solid CanvasText }
+ .rail-spaces button[aria-pressed=true], .spaces button[aria-pressed=true] { outline: 2px solid Highlight }
+}

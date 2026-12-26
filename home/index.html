@@ -10,28 +10,52 @@
 <script type="module" src="app.mjs"></script>
 </head>
 <body>
-<header><nav aria-label="Página inicial"><button id="tools" class="subtle">Ferramentas</button><button id="customize" class="subtle">Personalizar</button></nav></header>
-<main>
- <section class="hero">
-  <a class="hero-brand" href="./index.html" aria-label="Áira Browser — By WS Brasil IC"><img src="aira.png" alt=""><span class="wordmark">áira<span class="accent">.</span><small>Browser — By WS Brasil IC</small></span></a>
-  <h1 id="greeting">Olá.</h1>
-  <form id="search" class="search"><span aria-hidden="true" class="magnify"></span><input id="query" placeholder="Pesquise ou digite um endereço" maxlength="4096" aria-label="Pesquisar ou digitar endereço" autocomplete="off" required><button aria-label="Pesquisar" class="primary">Pesquisar <span aria-hidden="true">→</span></button></form>
-  <p id="searchStatus" role="status" class="muted"></p>
- </section>
- <section class="workspace" aria-label="Espaços e atalhos">
-   <div class="workspace-head"><div id="spaces" class="spaces" role="group" aria-label="Espaços"></div><button id="add" class="subtle">+ Novo atalho</button></div>
-   <div id="tiles" class="tiles"></div>
-   <p id="notice" role="status" class="muted"></p>
- </section>
-</main>
-<footer><span>Áira Browser 8.2.2 · WS Brasil IC</span><button id="keys" class="subtle">Atalhos do teclado</button></footer>
+<header>
+ <div class="header-brand"><img src="aira.png" alt=""><span>áira<span class="accent">.</span></span></div>
+ <nav aria-label="Página inicial">
+  <button id="sidebarToggle" class="subtle" aria-controls="sidebar" aria-expanded="true">Painel</button>
+  <button id="tools" class="subtle">Ferramentas</button>
+  <button id="customize" class="subtle">Personalizar</button>
+ </nav>
+</header>
+<div class="layout">
+ <aside id="sidebar" class="sidebar" aria-label="Painel Áira">
+  <div class="sidebar-heading">Espaços</div>
+  <div id="railSpaces" class="rail-spaces" role="group" aria-label="Selecionar espaço"></div>
+  <div class="sidebar-divider"></div>
+  <button id="railAdd" class="rail-action"><span aria-hidden="true">＋</span> Novo atalho</button>
+  <button id="railTools" class="rail-action"><span aria-hidden="true">◈</span> Ferramentas</button>
+  <button id="railKeys" class="rail-action"><span aria-hidden="true">⌨</span> Atalhos do teclado</button>
+  <button id="railUpdates" class="rail-action"><span aria-hidden="true">↻</span> Atualizações</button>
+  <div class="rail-bottom"><button id="railCustomize" class="rail-action"><span aria-hidden="true">⚙</span> Personalizar</button></div>
+ </aside>
+ <main>
+  <section class="hero">
+   <a class="hero-brand" href="./index.html" aria-label="Áira Browser — By WS Brasil IC"><img src="aira.png" alt=""><span class="wordmark">áira<span class="accent">.</span><small>Browser — By WS Brasil IC</small></span></a>
+   <h1 id="greeting">Olá.</h1>
+   <form id="search" class="search"><span aria-hidden="true" class="magnify"></span><input id="query" placeholder="Pesquise ou digite um endereço" maxlength="4096" aria-label="Pesquisar ou digitar endereço" autocomplete="off" required><button aria-label="Pesquisar" class="primary">Pesquisar <span aria-hidden="true">→</span></button></form>
+   <p id="searchStatus" role="status" class="muted"></p>
+  </section>
+  <section class="workspace" aria-label="Espaços e atalhos">
+    <div class="workspace-head"><div id="spaces" class="spaces" role="group" aria-label="Espaços"></div><button id="add" class="subtle">+ Novo atalho</button></div>
+    <div id="tiles" class="tiles"></div>
+    <p id="notice" role="status" class="muted"></p>
+  </section>
+ </main>
+</div>
+<footer><span>Áira Browser 8.3 RC · WS Brasil IC</span><nav aria-label="Informações"><button id="updates" class="subtle">Atualizações</button><button id="keys" class="subtle">Atalhos do teclado</button></nav></footer>
 <dialog id="edit"><form id="editForm"><div class="dialog-head"><h2 id="editTitle">Novo atalho</h2><button class="close" type="button" data-close="edit" aria-label="Fechar">×</button></div>
 <label>Nome<input id="shortcutName" required maxlength="50"></label><label>Endereço<input id="shortcutUrl" required maxlength="4096" placeholder="https://exemplo.com"></label><label>Cor<select id="shortcutColor"><option value="purple">Violeta</option><option value="blue">Azul</option><option value="green">Verde</option><option value="orange">Laranja</option><option value="red">Rosa</option><option value="grey">Cinza</option></select></label><p id="editError" role="alert"></p><div class="actions"><button type="button" id="remove" class="danger">Excluir</button><button class="primary" type="submit">Salvar</button></div></form></dialog>
 <dialog id="settings"><div class="dialog-head"><h2>Personalizar</h2><button class="close" data-close="settings" aria-label="Fechar">×</button></div>
-<label>Seu nome<input id="name" maxlength="40" placeholder="Opcional"></label><div class="fields"><label>Tema da página inicial<select id="theme"><option value="light">Claro</option><option value="dark">Escuro</option><option value="system">Sistema</option></select></label><label>Atalhos<select id="density"><option value="compact">Compactos</option><option value="cards">Cartões</option></select></label></div><label>Pesquisa<select id="engine"><option value="google">Google</option><option value="duckduckgo">DuckDuckGo</option><option value="bing">Bing</option></select></label><p class="muted settings-note">Para mudar a aparência das abas e da barra de endereço, use os temas nativos em Ferramentas.</p><label>Nome do espaço atual<input id="spaceName" maxlength="24"></label>
+<label>Seu nome<input id="name" maxlength="40" placeholder="Opcional"></label><div class="fields"><label>Tema da página inicial<select id="theme"><option value="light">Claro</option><option value="dark">Escuro</option><option value="violet">Violeta</option><option value="system">Sistema</option></select></label><label>Atalhos<select id="density"><option value="compact">Compactos</option><option value="cards">Cartões</option></select></label></div><label>Pesquisa<select id="engine"><option value="google">Google</option><option value="duckduckgo">DuckDuckGo</option><option value="bing">Bing</option></select></label><label>Painel da página inicial<select id="panel"><option value="shown">Visível</option><option value="hidden">Recolhido</option></select></label><p class="muted settings-note">A aparência das abas e da barra é independente: escolha o tema nativo em Ferramentas.</p><label>Nome do espaço atual<input id="spaceName" maxlength="24"></label>
 <div class="actions backups"><button id="export" class="subtle">Exportar backup</button><button id="import" class="subtle">Importar backup Áira</button><input id="importFile" hidden type="file" accept=".json,application/json"></div><small>Salva apenas atalhos e preferências neste perfil. Nenhuma senha ou cookie entra no backup.</small><p id="settingsStatus" role="status"></p><div class="actions"><button class="primary" data-close="settings">Concluir</button></div></dialog>
-<dialog id="help"><div class="dialog-head"><h2>Ferramentas do navegador</h2><button class="close" data-close="help" aria-label="Fechar">×</button></div><p>Use os controles nativos do navegador. Digite os endereços abaixo na barra de endereços quando precisar.</p><dl><dt>Importar dados e configurações</dt><dd>about:preferences</dd><dt>Microfone, webcam, notificações e privacidade</dt><dd>about:preferences#privacy</dd><dt>Gerenciador de senhas</dt><dd>about:logins</dd><dt>Extensões e temas do navegador</dt><dd>about:addons</dd><dt>Informações e diagnóstico</dt><dd>about:support</dd></dl><p class="muted">A página inicial não tem acesso a senhas, microfone ou outros dados privilegiados.</p></dialog>
+<dialog id="help"><div class="dialog-head"><h2>Ferramentas do navegador</h2><button class="close" data-close="help" aria-label="Fechar">×</button></div><p>Digite os endereços na barra do navegador para abrir os controles nativos.</p><dl><dt>Importar dados e configurações</dt><dd>about:preferences</dd><dt>Microfone, webcam e notificações</dt><dd>about:preferences#privacy</dd><dt>Gerenciador de senhas</dt><dd>about:logins</dd><dt>Extensões e temas do navegador</dt><dd>about:addons</dd><dt>Desempenho e processos</dt><dd>about:processes</dd><dt>Descarregar abas da memória</dt><dd>about:unloads</dd><dt>Informações e diagnóstico</dt><dd>about:support</dd></dl><p class="muted">Use a barra lateral nativa para acessar histórico e favoritos durante a navegação. A página inicial não tem acesso a senhas, microfone ou outros dados privilegiados.</p></dialog>
+<dialog id="updateCenter"><div class="dialog-head"><h2>Atualizações da Áira</h2><button class="close" data-close="updateCenter" aria-label="Fechar">×</button></div>
+<div class="update-version"><img src="aira.png" alt=""><div><strong>Áira Browser 8.3 RC</strong><p class="muted">Candidata à distribuição · Windows x64</p></div></div>
+<p>O canal automático ainda não está habilitado. Consulte as compilações do projeto e suas verificações antes de instalar uma atualização.</p>
+<p class="muted">Somente instale versões de origem confiável, com assinatura verificável. Um arquivo SHA-256 permite verificar integridade, mas não substitui a assinatura digital. Faça backup do seu perfil antes de atualizar.</p>
+<div class="actions"><a class="primary" href="https://github.com/wsbrasilic-hub/aira-browser/actions" target="_blank" rel="noopener noreferrer">Consultar compilações ↗</a></div>
+</dialog>
 <dialog id="keyboard"><div class="dialog-head"><h2>Atalhos de teclado</h2><button class="close" data-close="keyboard" aria-label="Fechar">×</button></div><dl><dt>Nova aba</dt><dd>Ctrl + T</dd><dt>Fechar aba</dt><dd>Ctrl + W</dd><dt>Reabrir aba</dt><dd>Ctrl + Shift + T</dd><dt>Pesquisar na página</dt><dd>Ctrl + F</dd><dt>Copiar e colar</dt><dd>Ctrl + C / V</dd><dt>Barra de endereço</dt><dd>Ctrl + L</dd><dt>Janela privada</dt><dd>Ctrl + Shift + P</dd><dt>Favoritos</dt><dd>Ctrl + Shift + O</dd><dt>Histórico</dt><dd>Ctrl + H</dd><dt>Downloads</dt><dd>Ctrl + J</dd><dt>Tela cheia</dt><dd>F11</dd></dl></dialog>
 </body>
 </html>
-
