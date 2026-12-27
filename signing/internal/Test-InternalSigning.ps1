@@ -38,6 +38,19 @@ try {
     Write-Host 'OK: reusable non-exportable RSA code-signing key; test identity only.'
     $signed=Join-Path $out 'ci-test-signed.exe'
     $sig=Sign-InternalCopy $source.Path $signed $cert
+    if ($sig.WinTrustCode -ne '800B0109') { throw "Unexpected trust code for the disposable self-signed key: $($sig.WinTrustCode)" }
+    $tampered=Join-Path $out 'tampered-test.exe'
+    Copy-Item -LiteralPath $signed -Destination $tampered
+    $stream=[IO.File]::Open($tampered,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite)
+    try {
+        $stream.Position=64
+        $byte=$stream.ReadByte()
+        $stream.Position=64
+        $stream.WriteByte([byte]($byte -bxor 1))
+    } finally { $stream.Dispose() }
+    $tamperCode=Get-WinTrustCode $tampered
+    if ($tamperCode -ne '80096010') { throw "Tampered signature not rejected with bad digest: $tamperCode" }
+    Write-Host 'OK: untrusted-root code classified exactly; modified signed PE rejected with bad digest.'
     Set-Content -LiteralPath $signed -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" -Encoding ASCII
     if ((Get-FileHash -LiteralPath $source.Path -Algorithm SHA256).Hash -ne $source.SHA256) { throw 'Original changed.' }
     if ((Get-FileHash -LiteralPath $signed -Algorithm SHA256).Hash -eq $source.SHA256) { throw 'Signed bytes did not change.' }
@@ -46,7 +59,7 @@ try {
     $exported=[System.Security.Cryptography.X509Certificates.X509Certificate2]::new($public)
     try { if ($exported.HasPrivateKey -or $exported.Thumbprint -ne $cert.Thumbprint) { throw 'Incorrect public export.' } } finally { $exported.Dispose() }
     if ((TrustSnapshot) -ne $before) { throw 'Trusted certificate stores changed.' }
-    Write-Host ("OK: signed copy detected, Windows status = " + $sig.Status + "; original preserved; public CER only; trust unchanged.")
+    Write-Host ("OK: signed copy detected, Windows status = " + $sig.Status + " / 0x" + $sig.WinTrustCode + "; original preserved; public CER only; trust unchanged.")
     Write-Host 'No signed output or certificate will be uploaded.'
 } finally {
     if ($cert) { Remove-Item -LiteralPath ("Cert:\CurrentUser\My\" + $cert.Thumbprint) -DeleteKey -Force -ErrorAction SilentlyContinue }

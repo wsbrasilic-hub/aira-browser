@@ -72,6 +72,67 @@ function Get-InternalSigningCertificate([string]$Subject, [string]$Label) {
         -NotAfter $now.AddYears(1)
 }
 
+
+# Call the same Windows Authenticode trust provider directly to distinguish
+# the expected untrusted-root HRESULT from any other signature failure.
+# No trust configuration is changed and no trust failure is overridden.
+function Get-WinTrustCode([string]$Path) {
+    if (-not ('AiraInternalTrust' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class AiraInternalTrust {
+    [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+    private struct FileInfo {
+        public uint cbStruct;
+        [MarshalAs(UnmanagedType.LPWStr)] public string pcwszFilePath;
+        public IntPtr hFile, pgKnownSubject;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct TrustData {
+        public uint cbStruct;
+        public IntPtr pPolicyCallbackData, pSIPClientData;
+        public uint dwUIChoice, fdwRevocationChecks, dwUnionChoice;
+        public IntPtr pFile;
+        public uint dwStateAction;
+        public IntPtr hWVTStateData, pwszURLReference;
+        public uint dwProvFlags, dwUIContext;
+        public IntPtr pSignatureSettings;
+    }
+    [DllImport("wintrust.dll", ExactSpelling=true, PreserveSig=true)]
+    private static extern int WinVerifyTrust(IntPtr hwnd, ref Guid action, ref TrustData data);
+    public static string Verify(string path) {
+        FileInfo fi = new FileInfo();
+        fi.cbStruct = (uint)Marshal.SizeOf(typeof(FileInfo));
+        fi.pcwszFilePath = path;
+        IntPtr ptr = Marshal.AllocHGlobal((int)fi.cbStruct);
+        Marshal.StructureToPtr(fi, ptr, false);
+        TrustData td = new TrustData();
+        td.cbStruct = (uint)Marshal.SizeOf(typeof(TrustData));
+        td.dwUIChoice = 2;             // WTD_UI_NONE
+        td.fdwRevocationChecks = 1;    // WTD_REVOKE_WHOLECHAIN
+        td.dwUnionChoice = 1;          // WTD_CHOICE_FILE
+        td.pFile = ptr;
+        td.dwStateAction = 1;          // WTD_STATEACTION_VERIFY
+        Guid action = new Guid("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
+        try {
+            int rc = WinVerifyTrust(new IntPtr(-1), ref action, ref td);
+            return unchecked((uint)rc).ToString("X8");
+        } finally {
+            td.dwStateAction = 2;      // WTD_STATEACTION_CLOSE
+            try { WinVerifyTrust(new IntPtr(-1), ref action, ref td); }
+            finally {
+                Marshal.DestroyStructure(ptr, typeof(FileInfo));
+                Marshal.FreeHGlobal(ptr);
+            }
+        }
+    }
+}
+'@
+    }
+    return [AiraInternalTrust]::Verify((Resolve-Path -LiteralPath $Path).Path)
+}
+
 function Sign-InternalCopy([string]$Source, [string]$Destination, $Certificate) {
     $before = Get-AuthenticodeSignature -LiteralPath $Source
     if ([string]$before.Status -ne 'NotSigned') { throw "O arquivo original nao esta no estado esperado: $($before.Status)." }
@@ -83,10 +144,12 @@ function Sign-InternalCopy([string]$Source, [string]$Destination, $Certificate) 
         if (!$sig.SignerCertificate -or $sig.SignerCertificate.Thumbprint -ne $Certificate.Thumbprint) {
             throw 'A assinatura nao corresponde ao certificado interno.'
         }
-        if ([string]$sig.Status -notin @('NotTrusted', 'Valid')) {
-            throw "Windows nao confirmou o estado esperado da assinatura: $($sig.Status) - $($sig.StatusMessage)"
+        $trustCode = Get-WinTrustCode $Destination
+        if ($trustCode -notin @('800B0109','00000000') -or [string]$sig.Status -in @('HashMismatch','NotSigned','NotSupportedFileFormat','Incompatible')) {
+            throw "Verificacao Authenticode rejeitada: 0x$trustCode - $($sig.Status) - $($sig.StatusMessage)"
         }
-        return $sig
+        # 800B0109 means untrusted root, NOT valid public trust.
+        return [pscustomobject]@{ Status=$sig.Status; StatusMessage=$sig.StatusMessage; WinTrustCode=$trustCode }
     } catch {
         # Never leave a rejected executable looking like a completed output.
         Remove-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue
@@ -140,6 +203,7 @@ function Invoke-AiraSigning([string]$InputArchive) {
         thumbprint = $cert.Thumbprint
         validade_ate = $cert.NotAfter.ToString('o')
         status_authenticode = [string]$sig.Status
+        winverifytrust = "0x$($sig.WinTrustCode)"
         detalhe_windows = $sig.StatusMessage
         confianca_publica = $false
         carimbo_tempo = $false
@@ -147,7 +211,7 @@ function Invoke-AiraSigning([string]$InputArchive) {
     }
     $report | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $output 'Relatorio_Assinatura_Interna.json') -Encoding UTF8
     if ((Get-FileHash -LiteralPath $source.Path -Algorithm SHA256).Hash -ne $source.SHA256) { throw 'O original foi alterado.' }
-    [void][Windows.Forms.MessageBox]::Show("Copia com assinatura interna preparada. Estado do Windows: $($sig.Status).`n`nO certificado nao tem confianca publica. Nao instale em computadores operacionais.`n`nPasta: $output",'WS Brasil IC - Concluido','OK','Information')
+    [void][Windows.Forms.MessageBox]::Show("Copia com assinatura interna preparada. Estado do Windows: $($sig.Status), 0x$($sig.WinTrustCode).`n`nO certificado nao tem confianca publica. Nao instale em computadores operacionais.`n`nPasta: $output",'WS Brasil IC - Concluido','OK','Information')
     Write-Host "RESULTADO: $output"
 }
 

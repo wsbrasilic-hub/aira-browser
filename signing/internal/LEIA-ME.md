@@ -23,7 +23,7 @@ O ZIP deve ter SHA-256 `5619614f5db0aca4f9c144f290c609192a778de9146f82f419e34c29
 
 O certificado tem validade de um ano e não utiliza carimbo de tempo. A assinatura fica associada ao computador/usuário que gerou a chave. Perder o perfil ou o computador pode exigir novo certificado e nova chave. O script reutiliza o certificado válido correspondente; não aceite troca de chave sem verificar o novo certificado.
 
-O Windows pode continuar indicando fornecedor não confiável. Não importamos certificados em Root ou Trusted Publishers, nem contornamos alertas. Uma eventual gestão de confiança em máquinas de teste deve ser feita separadamente por TI, conferindo a impressão digital por um canal independente. Não distribuir esta RC a clientes.
+O Windows pode continuar indicando fornecedor não confiável (código nativo 0x800B0109). Esse resultado não equivale a uma assinatura de confiança pública. Outros erros de integridade ou assinatura são rejeitados. Não importamos certificados em Root ou Trusted Publishers, nem contornamos alertas. Uma eventual gestão de confiança em máquinas de teste deve ser feita separadamente por TI, conferindo a impressão digital por um canal independente. Não distribuir esta RC a clientes.
 
 O assinador protege o instalador externo somente; não assina os binários internos, nem configura atualizações automáticas. A assinatura interna não substitui uma autoridade certificadora pública, avaliação de segurança do motor, homologação e canal autenticado de atualização.
 
