@@ -114,14 +114,17 @@ function Invoke-AiraSigning([string]$InputArchive) {
     if (Test-Path -LiteralPath $output) { throw 'Pasta de saida existente. Tente novamente.' }
     $null = New-Item -ItemType Directory -Path $output
     $source = Read-VerifiedInstaller $zipPath $ArtifactSha256 $InstallerName $output
+    # Extraction/copy may not retain Internet-zone metadata. Preserve warning
+    # semantics on the resulting executable; never remove the original mark.
+    try { Set-Content -LiteralPath $source.Path -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" -Encoding ASCII -ErrorAction Stop }
+    catch { throw 'O destino nao permite preservar a marca de zona da Internet. Use uma pasta NTFS local; nao execute os arquivos.' }
     $cert = Get-InternalSigningCertificate $PublisherSubject $CertLabel
     $signed = Join-Path $output 'Aira_Browser_8_3_RC_ASSINADO_TESTE_INTERNO.exe'
     $sig = Sign-InternalCopy $source.Path $signed $cert
-    # Extraction/copy may not retain Internet-zone metadata. Preserve warning
-    # semantics on the resulting executable; never remove the original mark.
-    foreach ($file in @($source.Path,$signed)) {
-        try { Set-Content -LiteralPath $file -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" -Encoding ASCII -ErrorAction Stop }
-        catch { throw 'O destino nao permite preservar a marca de zona da Internet. Use uma pasta NTFS local; nao execute os arquivos.' }
+    try { Set-Content -LiteralPath $signed -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" -Encoding ASCII -ErrorAction Stop }
+    catch {
+        Remove-Item -LiteralPath $signed -Force -ErrorAction SilentlyContinue
+        throw 'Nao foi possivel preservar a marca de zona da Internet na copia. Assinatura nao entregue.'
     }
     $cer = Join-Path $output 'WS_Brasil_IC_Aira_Teste_Interno_publico.cer'
     $null = Export-Certificate -Cert $cert -FilePath $cer -Type CERT

@@ -6,6 +6,7 @@ $ErrorActionPreference='Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
     throw 'Run exclusively on a disposable hosted GitHub runner.'
 }
+$fixtureArchive = $Archive
 . "$PSScriptRoot\Assinar-Aira-8.3.ps1"
 $parsedTokens=$null; $parseErrors=$null
 $null=[System.Management.Automation.Language.Parser]::ParseFile("$PSScriptRoot\Assinar-Aira-8.3.ps1",[ref]$parsedTokens,[ref]$parseErrors)
@@ -22,9 +23,9 @@ function TrustSnapshot {
 $before=TrustSnapshot
 try {
     $rejected=$false
-    try { $null=Assert-ArchiveHash $Archive ('0' * 64) } catch { $rejected=$true }
+    try { $null=Assert-ArchiveHash $fixtureArchive ('0' * 64) } catch { $rejected=$true }
     if (!$rejected) { throw 'Wrong archive digest was accepted.' }
-    $source=Read-VerifiedInstaller $Archive $ArtifactSha256 $InstallerName $out
+    $source=Read-VerifiedInstaller $fixtureArchive $ArtifactSha256 $InstallerName $out
     Write-Host 'OK: exact official artifact and inner checksum verified; wrong hash rejected.'
     $cert=Get-InternalSigningCertificate $subject $label
     $again=Get-InternalSigningCertificate $subject $label
