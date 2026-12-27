@@ -1,0 +1,35 @@
+name: Áira — teste de assinatura interna
+on:
+  push:
+    branches: ["tools/assinatura-interna"]
+    paths:
+      - "signing/internal/**"
+      - ".github/workflows/assinatura-interna.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  test:
+    name: Validar assinatura de teste no Windows
+    if: github.event.repository.visibility == 'public'
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Baixar somente o artefato aprovado 8.3 RC
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:RUNNER_TEMP 'aira-8.3-rc.zip'
+          & curl.exe --fail --silent --show-error --location --proto '=https' --proto-redir '=https' -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/vnd.github+json" -o $archive 'https://api.github.com/repos/wsbrasilic-hub/aira-browser/actions/artifacts/17940835664/zip'
+          if ($LASTEXITCODE -ne 0) { throw 'Download do artefato falhou.' }
+      - name: Verificar integridade, assinar copia com certificado descartavel e verificar
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & "$env:GITHUB_WORKSPACE\signing\internal\Test-InternalSigning.ps1" -Archive (Join-Path $env:RUNNER_TEMP 'aira-8.3-rc.zip')
