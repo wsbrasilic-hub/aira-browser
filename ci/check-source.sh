@@ -10,6 +10,9 @@ git clone --depth=1 --filter=blob:none --no-checkout --branch release https://gi
 git -C "$src" sparse-checkout set --no-cone \
   /mach /toolkit/moz.configure /build/moz.configure/util.configure /netwerk/protocol/http/moz.build /netwerk/protocol/http/nsHttpHandler.cpp /browser/moz.configure /browser/components/about/AboutRedirector.cpp \
   /browser/components/about/components.conf /browser/base/jar.mn /browser/base/content/browser.js /browser/base/content/browser.xhtml /browser/base/content/navigator-toolbox.inc.xhtml \
+  /browser/app/nsBrowserApp.cpp /browser/app/moz.build /browser/installer/windows/nsis/installer.nsi \
+  /toolkit/components/aboutprocesses/content/aboutProcesses.js /browser/base/content/browser-siteIdentity.js \
+  /browser/base/content/appmenu-viewcache.inc.xhtml /browser/base/content/browser-sets.inc.xhtml /browser/base/content/browser-sets.js \
   /browser/components/BrowserComponents.manifest /browser/components/DesktopActorRegistry.sys.mjs \
   /browser/actors/moz.build /remote/shared/AppInfo.sys.mjs \
   /browser/modules/AboutNewTab.sys.mjs /browser/app/profile/firefox.js \

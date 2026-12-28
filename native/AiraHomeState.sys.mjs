@@ -1,4 +1,13 @@
 /* Validate both the size and exact data types of untrusted messages. */
+export const PERFORMANCE_MODES = Object.freeze({
+  economy: Object.freeze({preload: false, preallocated: 1}),
+  balanced: Object.freeze({preload: false, preallocated: 2}),
+  performance: Object.freeze({preload: true, preallocated: 3}),
+});
+export function performanceMode(value) {
+  if (!Object.hasOwn(PERFORMANCE_MODES, value)) throw Error("Invalid performance mode");
+  return PERFORMANCE_MODES[value];
+}
 const KEYS = ["work", "exata", "personal"];
 const COLORS = ["purple", "blue", "green", "orange", "red", "grey"];
 function str(value, limit) {
@@ -20,6 +29,8 @@ export function validateAiraState(raw) {
     name: str(input.name, 40),
     theme: choice(input.theme, ["light", "dark", "violet", "system"]) === "dark" && input.palette === "violet" ? "violet" : input.theme,
     panel: input.panel === undefined ? "shown" : choice(input.panel, ["shown", "hidden"]),
+    performance: input.performance === undefined ? "economy" : choice(input.performance, Object.keys(PERFORMANCE_MODES)),
+    idleLock: input.idleLock === undefined ? "0" : choice(input.idleLock, ["0", "15", "30", "60"]),
     density: choice(input.density, ["compact", "cards"]),
     engine: choice(input.engine, ["google", "duckduckgo", "bing"]),
     space: choice(input.space, KEYS),

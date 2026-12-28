@@ -1,8 +1,8 @@
-/* Áira 8.3 — native desktop appearance, not a content or user stylesheet.
+/* Áira 8.4 — native desktop appearance, not a content or user stylesheet.
  * Keep Gecko's native control layout, security indicators, keyboard focus,
  * private windows, installed custom themes and contrast modes intact. */
 :root[windowtype="navigator:browser"] {
-  --aira-brand-revision: 8.3;
+  --aira-brand-revision: 8.4;
 }
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   :root[windowtype="navigator:browser"]:is([theme-in-app], :not([lwtheme])):not([privatebrowsingmode], [mini-window], [popup-window]) {

@@ -36,3 +36,14 @@ test("violet storage retains 8.2.2-compatible theme on rollback",()=>{
  assert.deepEqual(validateAiraState(JSON.stringify(raw)),v);
  assert.equal(raw.shortcuts.work.length,1);
 });
+
+test("performance modes only change the two reviewed prefs",async()=>{
+ const {performanceMode}=await import("../native/AiraHomeState.sys.mjs");
+ assert.deepEqual(performanceMode("economy"),{preload:false,preallocated:1});
+ assert.deepEqual(performanceMode("balanced"),{preload:false,preallocated:2});
+ assert.deepEqual(performanceMode("performance"),{preload:true,preallocated:3});
+ assert.throws(()=>performanceMode("__proto__"));
+ const old=defaults();delete old.performance;
+ assert.equal(validateAiraState(JSON.stringify(old)).performance,"economy");
+ assert.throws(()=>validateAiraState(JSON.stringify({...old, performance:"bad"})));
+});

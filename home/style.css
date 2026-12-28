@@ -1,4 +1,4 @@
-/* Áira Browser 8.3 — original, offline-first home. */
+/* Áira Browser 8.4 — original, offline-first home. */
 :root {
   font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
   color-scheme: light;
@@ -123,7 +123,7 @@ dd { margin: 0; color: var(--accent); font-size: 12px; overflow-wrap: anywhere; 
 }
 @media (max-height: 680px) { main { margin-top: 20px; padding-bottom: 22px } .workspace { margin-top: 24px } }
 
-/* Áira 8.3: a restrained native-style workspace, no external assets. */
+/* Áira 8.4: a restrained native-style workspace, no external assets. */
 :root[data-theme=violet] {
   color-scheme: dark;
   --bg: #241936; --ink: #faf4ff; --muted: #cfc0e5;

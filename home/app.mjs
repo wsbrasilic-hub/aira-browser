@@ -80,8 +80,8 @@ $("editForm").onsubmit=e=>{e.preventDefault();const list=state.shortcuts[state.s
 };
 $("remove").onclick=()=>{if(editing>=0){state.shortcuts[state.space].splice(editing,1);$("edit").close();save()}};
 $("search").onsubmit=e=>{e.preventDefault();const url=address($("query").value,state.engine);if(!url){$("searchStatus").textContent="Digite um endereço HTTP/HTTPS ou termo de pesquisa.";return}location.assign(url)};
-$("customize").onclick=()=>{for(const id of ["name","theme","density","engine","panel"])$(id).value=state[id];$("spaceName").value=state.spaces.find(s=>s.id===state.space).label;$("settingsStatus").textContent="";$("settings").showModal()};
-for(const id of ["name","theme","density","engine","panel"])$(id).onchange=()=>{state[id]=$(id).value;save()};
+$("customize").onclick=()=>{for(const id of ["name","theme","density","engine","panel","performance","idleLock"])$(id).value=state[id];$("spaceName").value=state.spaces.find(s=>s.id===state.space).label;$("settingsStatus").textContent="";$("settings").showModal()};
+for(const id of ["name","theme","density","engine","panel","performance","idleLock"])$(id).onchange=()=>{state[id]=$(id).value;save()};
 $("spaceName").onchange=()=>{state.spaces.find(s=>s.id===state.space).label=$("spaceName").value;save()};
 $("export").onclick=()=>{const b=new Blob([JSON.stringify(exportModel(state),null,2)],{type:"application/json"}),url=URL.createObjectURL(b),a=node("a");a.href=url;a.download="aira-atalhos.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);$("settingsStatus").textContent="Backup preparado."};
 $("import").onclick=()=>$("importFile").click();

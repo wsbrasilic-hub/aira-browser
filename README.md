@@ -1,6 +1,48 @@
 # Áira Browser — By WS Brasil IC
 ## CI experimental em Windows, edição limpa
 
+### Áira 8.4 RC — Performance & Access (piloto, não distribuição final)
+- Preserva o app ID, perfil do administrador e revisão do motor 8.3. O modo
+  Econômico usa 1 processo pré-alocado e desliga o pré-carregamento de nova
+  aba. Equilibrado usa 2 e Desempenho usa 3+pré-carregamento. Nenhum limite
+  artificial, desativação de GPU, sandbox, isolamento de sites, áudio,
+  notificações ou WebRTC. A economia real deve ser medida no Windows.
+- Identidade nos processos e no indicador de páginas internas independente
+  de traduções instaladas. O token compatível Firefox continua na rede, assim
+  como licenças, avisos e referências legítimas ao motor. Atualizações ainda
+  manuais e sem assinatura pública de confiança.
+- O instalador cria um marcador; na primeira abertura, antes de XPCOM,
+  solicita criação e confirmação de usuário e senha administrador. Não há
+  usuário/senha predefinidos no código ou no repositório. O diálogo nativo do
+  Windows é identificado como Áira Browser/WS Brasil IC.
+- Menu Áira: Cadastrar colaborador, Redefinir senha de colaborador, Alterar
+  minha senha, Sair e bloquear. A autenticação local usa salt aleatório e
+  PBKDF2-HMAC-SHA256 (600.000 iterações) com verificador no Gerenciador de
+  Credenciais do Windows, sem guardar a senha; três tentativas por abertura.
+  Administrador preserva o perfil padrão; colaborador recebe caminho aleatório
+  distinto e não aceita parâmetros arbitrários de perfil na abertura.
+  Troca de perfil exige encerrar a sessão anterior; remoting normal usa o
+  caminho do perfil. Perfis antigos não são apagados. O administrador pode
+  redefinir senha do colaborador mantendo o perfil. Se perder a senha do
+  administrador, não há senha mestra ou recuperação automática.
+- Em Personalizar: encerramento normal por inatividade de 15/30/60 min,
+  desativado por padrão para não interromper WhatsApp; confirmações nativas
+  podem impedir o encerramento. Notificações param se o navegador fechar.
+- **Limite de segurança:** contas lógicas no mesmo usuário Windows não são
+  fronteira de segurança: quem possui acesso à conta Windows, arquivos,
+  Credential Manager, processos, outro navegador ou instalação portátil pode
+  contornar a proteção e ler dados locais, inclusive cookies. Não é criptografia
+  de perfil nem substitui usuários Windows separados/ACLs. Não use para dados
+  sensíveis sem essa separação. Não é controle de acesso corporativo ou
+  licença remota. O bloqueio completo deve ser validado presencialmente.
+- O build executa teste Windows do mesmo código C++ (credenciais sintéticas,
+  hash correto/incorreto, perfil aleatório, reset de senha e sessão ativa) e o
+  smoke de Gecko sobre pacote não instalado, para preservar a automação sem
+  introduzir uma senha de teste no executável. O instalador e o diálogo
+  interativo ainda exigem homologação separada, inclusive sessão, troca de
+  usuário, Windows 10, esquecimento de senha e compatibilidade real. Não há
+  atualização automática nem assinatura pública nesta candidata.
+
 ### Áira 8.3 RC — candidata à distribuição, não é uma versão de produção
 - Base 8.2.2 preservada integralmente no motor e na identidade do perfil, em
   branch separada. O usuário confirmou WhatsApp Business, envio de áudio e

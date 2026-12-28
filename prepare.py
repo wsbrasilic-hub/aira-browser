@@ -105,6 +105,7 @@ def changes(src, edition):
     def jar(s):
         entries="\n".join(f"  content/browser/aira/{n} (content/aira/{n})" for n in ("index.html","style.css","app.mjs","model.mjs","edition.mjs","aira.png"))
         entries += "\n  content/browser/aira-chrome.css (content/aira-chrome.css)"
+        entries += "\n  content/browser/aira-idle-lock.sys.mjs (content/aira-idle-lock.sys.mjs)"
         return regex_one(s,r"(?m)^(browser\.jar:)\s*$",lambda m:m[1]+"\n"+entries+"\n","jar packaging")
     edit("browser/base/jar.mn",jar)
     # A packaged native browser stylesheet, separate from the unprivileged home.
@@ -113,6 +114,7 @@ def changes(src, edition):
         "</head>", '  <link rel="stylesheet" href="chrome://browser/content/aira-chrome.css" />\n</head>',
         "native chrome stylesheet"))
     add("browser/base/content/aira-chrome.css",(HERE/"assets/native/aira-chrome.css").read_bytes())
+    add("browser/base/content/aira-idle-lock.sys.mjs",(HERE/"native/AiraIdleLock.sys.mjs").read_bytes())
     for n in ("index.html","style.css","app.mjs","model.mjs","aira.png"):
         data=(HERE/"home"/n).read_bytes()
         if n=="index.html": data=native_html(data.decode()).encode()
@@ -131,8 +133,90 @@ def changes(src, edition):
     edit("browser/base/content/browser.js",lambda s:unique_replace(s,
         'var gInitialPages = [\n  "about:blank",',
         'var gInitialPages = [\n  "about:aira",\n  "about:blank",',
-        "initial page recognition"))
-    edit("browser/app/profile/firefox.js",lambda s:regex_one(s,r'^(\s*pref\("browser\.startup\.homepage",\s*)"about:home"(\);)',r'\g<1>"about:aira"\2',"homepage"))
+        "initial page recognition")+
+        '\nwindow.addEventListener("load", () => {\n'
+        '  ChromeUtils.importESModule("chrome://browser/content/aira-idle-lock.sys.mjs").startAiraIdleLock();\n'
+        '} , { once: true });\n')
+    def prefs(s):
+        s=regex_one(s,r'^(\s*pref\("browser\.startup\.homepage",\s*)"about:home"(\);)',r'\g<1>"about:aira"\2',"homepage")
+        return unique_replace(s,'pref("browser.newtab.preload", true);',
+            'pref("browser.newtab.preload", false);\n'
+            'pref("dom.ipc.processPrelaunch.fission.number", 1);', "economy defaults")
+    edit("browser/app/profile/firefox.js",prefs)
+    # Native process names and internal-page brand are outside the ordinary
+    # branding bundle so translated upstream strings cannot overwrite these.
+    # Identity indicators, certificate checks, PID and process measurements stay unchanged.
+    edit("toolkit/components/aboutprocesses/content/aboutProcesses.js",lambda s:unique_replace(s,
+        "    document.l10n.setAttributes(processNameElement, fluentName, fluentArgs);",
+        "    if (data.type === \"browser\") {\n"
+        "      processNameElement.removeAttribute(\"data-l10n-id\");\n"
+        "      processNameElement.removeAttribute(\"data-l10n-args\");\n"
+        "      processNameElement.textContent = `Áira Browser (${data.pid})`;\n"
+        "    } else {\n"
+        "      document.l10n.setAttributes(processNameElement, fluentName, fluentArgs);\n"
+        "    }", "main process label"))
+    edit("browser/base/content/browser-siteIdentity.js",lambda s:unique_replace(s,
+        '      let brandBundle = document.getElementById("bundle_brand");\n      icon_label = brandBundle.getString("brandShorterName");',
+        '      icon_label = "Áira";',"internal page identity brand"))
+    # Gate the parent process after DPI and the DLL blocklist are initialized,
+    # before the skeleton UI, XPCOM, profile selection and session restoration.
+    # The native child-process branch remains untouched; no sandbox changes.
+    def bootstrap(s):
+        s=unique_replace(s,'#  include "LauncherProcessWin.h"','#  include "LauncherProcessWin.h"\n#  include "AiraAccess.h"',"access header")
+        s=unique_replace(s,'L"Firefox",','L"Áira Browser",',"startup error title")
+        return unique_replace(s,
+             '  mozilla::CreateAndStorePreXULSkeletonUI(GetModuleHandle(nullptr), argc, argv);',
+             '  int airaAccessResult = AiraAccessBeforeBrowser(argc, argv);\n'
+             '  if (airaAccessResult >= 0) return airaAccessResult;\n'
+             '  mozilla::CreateAndStorePreXULSkeletonUI(GetModuleHandle(nullptr), argc, argv);',"pre-XUL native access gate")
+    edit("browser/app/nsBrowserApp.cpp",bootstrap)
+    def access_build(s):
+        return unique_replace(s,'    RCINCLUDE = "splash.rc"',
+            '    RCINCLUDE = "splash.rc"\n'
+            '    SOURCES += ["AiraAccess.cpp"]\n'
+            '    OS_LIBS += ["bcrypt", "credui", "ole32", "user32"]\n'
+            '    DELAYLOAD_DLLS += ["bcrypt.dll", "credui.dll"]',"native access build")
+    edit("browser/app/moz.build",access_build)
+    for name in ("AiraAccess.h","AiraAccess.cpp"):
+        add("browser/app/"+name,(HERE/"native"/name).read_bytes())
+    # Require setup on the first launch of an installed copy. No default
+    # credentials. Retain the upstream installer and existing profile.
+    def installer_access(s):
+        anchor='  ; Register DLLs\n'
+        return unique_replace(s,anchor,
+            '  ; Aira: require native access enrollment in installed copies.\n'
+            '  ClearErrors\n'
+            '  FileOpen $0 "$INSTDIR\\aira-access-required" w\n'
+            '  ${If} ${Errors}\n'
+            '    MessageBox MB_OK|MB_ICONSTOP "Nao foi possivel configurar a protecao de acesso do Aira." /SD IDOK\n'
+            '    Abort\n'
+            '  ${EndIf}\n'
+            '  FileClose $0\n'
+            '  ${LogUninstall} "File: \\aira-access-required"\n\n'+anchor,"installed access marker")
+    edit("browser/installer/windows/nsis/installer.nsi",installer_access)
+    # Native account commands, never exposed to the about:aira web-content actor.
+    access_commands=(("aira-add-user","Cadastrar colaborador","aira-adicionar-usuario"),
+                     ("aira-reset-user","Redefinir senha de colaborador","aira-redefinir-usuario"),
+                     ("aira-change-password","Alterar minha senha","aira-alterar-senha"))
+    def app_menu(s):
+        anchor='      <toolbarbutton id="appMenu-quit-button2"'
+        buttons=''.join(f'      <toolbarbutton id="{key}" class="subviewbutton" label="{label}" command="cmd_{key}"/>\n' for key,label,flag in access_commands)
+        s=unique_replace(s,anchor,'#ifdef XP_WIN\n'+buttons+'#endif\n'+anchor,"native access menu")
+        return unique_replace(s,'                     data-l10n-id="appmenuitem-exit2"',
+            '                     label="Sair e bloquear Áira"',"exit and lock label")
+    edit("browser/base/content/appmenu-viewcache.inc.xhtml",app_menu)
+    edit("browser/base/content/browser-sets.inc.xhtml",lambda s:unique_replace(s,
+        '    <command id="cmd_quitApplication" />',
+        '    <command id="cmd_quitApplication" />\n'+ '\n'.join(f'    <command id="cmd_{key}" />' for key,label,flag in access_commands),"access commands"))
+    def command_handler(s):
+        cases=''.join(f'          case "cmd_{key}": {{\n'
+            '            const exe = Services.dirsvc.get("XREExeF", Ci.nsIFile);\n'
+            '            const proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);\n'
+            '            proc.init(exe);\n'
+            f'            proc.run(false, ["-{flag}"], 1);\n'
+            '            break;\n          }\n' for key,label,flag in access_commands)
+        return unique_replace(s,'          case "cmd_quitApplication":',cases+'          case "cmd_quitApplication":',"access command handlers")
+    edit("browser/base/content/browser-sets.js",command_handler)
     # Copy the upstream unofficial branding build scaffolding. All content is
     # derived from the source clone; copyright/license notices are preserved.
     branding=src/"browser/branding/unofficial"

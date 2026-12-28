@@ -37,3 +37,9 @@ test("panel toggle, duplicate space selection, and manual update center",()=>{
  ids.railSpaces.children[0].click();assert.equal(ids.tiles.children[0].className,"tile");
  ids.railUpdates.click();assert.equal(ids.updateCenter.open,true);
 });
+
+test("performance selector persists without touching personal shortcuts",()=>{
+ ids.customize.click();ids.performance.value="balanced";ids.performance.onchange();
+ const s=JSON.parse(store.get("aira-home-8"));assert.equal(s.performance,"balanced");
+ assert.equal(s.shortcuts.work.length,1);
+});

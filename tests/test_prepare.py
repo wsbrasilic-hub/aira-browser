@@ -16,7 +16,15 @@ class Overlay(unittest.TestCase):
    "browser/base/content/browser.xhtml":'<html><head></head><body/></html>',
    "browser/base/jar.mn":"browser.jar:\n% content browser %content/browser/ contentaccessible=yes\n",
    "browser/modules/AboutNewTab.sys.mjs":'const ABOUT_URL = "about:newtab";\nexport const AboutNewTab = {\n  get newTabURL() {\n    return this._newTabURL;\n  },\n};\n',
-   "browser/app/profile/firefox.js":'pref("browser.startup.homepage", "about:home");\n',
+   "browser/app/profile/firefox.js":'pref("browser.startup.homepage", "about:home");\npref("browser.newtab.preload", true);\n',
+   "toolkit/components/aboutprocesses/content/aboutProcesses.js":'    document.l10n.setAttributes(processNameElement, fluentName, fluentArgs);',
+   "browser/base/content/browser-siteIdentity.js":'      let brandBundle = document.getElementById("bundle_brand");\n      icon_label = brandBundle.getString("brandShorterName");',
+   "browser/app/nsBrowserApp.cpp":'#  include "LauncherProcessWin.h"\nmessageBoxW(nullptr, wide_msg, L"Firefox", 0);\n  mozilla::CreateAndStorePreXULSkeletonUI(GetModuleHandle(nullptr), argc, argv);',
+   "browser/app/moz.build":'    RCINCLUDE = "splash.rc"',
+   "browser/installer/windows/nsis/installer.nsi":'  ; Register DLLs\n',
+   "browser/base/content/appmenu-viewcache.inc.xhtml":'      <toolbarbutton id="appMenu-quit-button2"\n                     data-l10n-id="appmenuitem-exit2"',
+   "browser/base/content/browser-sets.inc.xhtml":'    <command id="cmd_quitApplication" />',
+   "browser/base/content/browser-sets.js":'          case "cmd_quitApplication":',
    "browser/branding/unofficial/configure.sh":"MOZ_APP_DISPLAYNAME=Nightly\n",
    "browser/branding/unofficial/branding.nsi":"\n".join(f'!define {k} "old"' for k in ["BrandFullNameInternal","BrandFullName","CompanyName","URLInfoAbout","HelpLink","Channel"]),
    "browser/branding/unofficial/locales/en-US/brand.ftl":"\n".join(f'-{k} = Old' for k in ["brand-shorter-name","brand-short-name","brand-shortcut-name","brand-full-name","brand-product-name","vendor-short-name"]),
@@ -74,7 +82,7 @@ class Overlay(unittest.TestCase):
   c=p.changes(self.root,"clean")
   self.assertIn(b'chrome://browser/content/aira-chrome.css', c["browser/base/content/browser.xhtml"])
   self.assertIn(b'content/browser/aira-chrome.css (content/aira-chrome.css)',c["browser/base/jar.mn"])
-  self.assertIn(b'--aira-brand-revision: 8.3', c["browser/base/content/aira-chrome.css"])
+  self.assertIn(b'--aira-brand-revision: 8.4', c["browser/base/content/aira-chrome.css"])
   self.assertIn(b'forced-colors: none', c["browser/base/content/aira-chrome.css"])
   self.assertIn(b'privatebrowsingmode', c["browser/base/content/aira-chrome.css"])
   self.assertIn(b'#PanelUI-menu-button', c["browser/base/content/aira-chrome.css"])
@@ -92,6 +100,17 @@ class Overlay(unittest.TestCase):
   self.assertEqual(ast.literal_eval(options[0].args[1]),"Firefox")
   self.assertNotIn(b'pref("general.useragent.compatMode.firefox"',prefs)
   self.assertNotIn(b'general.useragent.override',prefs)
+ def test_access_and_performance(self):
+  c=p.changes(self.root,"clean")
+  startup=c["browser/app/nsBrowserApp.cpp"].decode()
+  self.assertLess(startup.index("AiraAccessBeforeBrowser(argc, argv)"),startup.index("CreateAndStorePreXULSkeletonUI"))
+  self.assertIn(b"aira-access-required",c["browser/installer/windows/nsis/installer.nsi"])
+  self.assertIn(b"BCryptDeriveKeyPBKDF2",c["browser/app/AiraAccess.cpp"])
+  self.assertIn(b"CREDUI_FLAGS_DO_NOT_PERSIST",c["browser/app/AiraAccess.cpp"])
+  self.assertIn(b'pref("browser.newtab.preload", false)',c["browser/app/profile/firefox.js"])
+  self.assertIn(b'pref("dom.ipc.processPrelaunch.fission.number", 1)',c["browser/app/profile/firefox.js"])
+  self.assertIn("Áira Browser (${data.pid})".encode(),c["toolkit/components/aboutprocesses/content/aboutProcesses.js"])
+  self.assertIn(b'cmd_aira-add-user',c["browser/base/content/browser-sets.inc.xhtml"])
  def test_no_extension_flags(self):
   c=p.changes(self.root,"clean")
   self.assertNotIn(b"--disable-sandbox",c["mozconfig.aira"]);self.assertNotIn(b"artifact",c["mozconfig.aira"].split(b"\n",1)[1]);self.assertNotIn(b"load-extension",c["mozconfig.aira"])

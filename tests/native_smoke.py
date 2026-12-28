@@ -230,6 +230,34 @@ def main():
                 browser.script('document.getElementById("updateCenter").close()')
                 return chrome
             check(browser, "appearance", appearance)
+            def performance_and_identity():
+                browser.context("chrome")
+                values = browser.script("""
+                    const d=Services.prefs.getDefaultBranch("");
+                    return {defaultPreload:d.getBoolPref("browser.newtab.preload"),
+                      defaultReserve:d.getIntPref("dom.ipc.processPrelaunch.fission.number"),
+                      menu:!!document.getElementById("aira-add-user") && !!document.getElementById("aira-change-password") && !!document.getElementById("aira-reset-user"),
+                      lockLabel:document.getElementById("appMenu-quit-button2")?.getAttribute("label")};
+                """)
+                browser.context("content");browser.url("about:aira")
+                for _ in range(24):
+                    if browser.script('return document.documentElement.dataset.storage') == "ready": break
+                    time.sleep(.25)
+                for mode in ("balanced", "performance", "economy"):
+                    browser.script('let e=document.getElementById("performance");e.value=arguments[0];e.dispatchEvent(new Event("change",{bubbles:true}));',[mode])
+                    for _ in range(24):
+                        if browser.script('return document.documentElement.dataset.storage') == "ready": break
+                        time.sleep(.25)
+                    browser.context("chrome")
+                    values[mode]=browser.script('return [Services.prefs.getBoolPref("browser.newtab.preload"),Services.prefs.getIntPref("dom.ipc.processPrelaunch.fission.number")]')
+                    browser.context("content")
+                browser.url("about:processes")
+                for _ in range(24):
+                    values["processBrand"]=browser.script('return /Áira Browser \\([0-9.,]+\\)/.test(document.body.innerText)')
+                    if values["processBrand"]:break
+                    time.sleep(.5)
+                return values
+            check(browser, "performance_identity", performance_and_identity)
             def direct():
                 browser.context("content"); browser.url(page)
                 web = browser.script(WEB)
@@ -341,7 +369,7 @@ if __name__ == "__main__":
             failures.append("address bar navigation (" + name + ")")
     if not secure.get("href", "").startswith("https://example.com/"): failures.append("HTTPS navigation")
     appearance = RESULTS.get("appearance", {})
-    if (appearance.get("marker") != "8.3" or not appearance.get("source") or
+    if (appearance.get("marker") != "8.4" or not appearance.get("source") or
         not appearance.get("addressBar") or not appearance.get("securityIndicator") or
         not appearance.get("nativeMenu") or
         "aira/aira.png" not in ((appearance.get("menuGlyph") or "") + (appearance.get("menuImage") or "")) or
@@ -352,6 +380,12 @@ if __name__ == "__main__":
         appearance.get("dark", {}).get("background") != "rgb(23, 20, 31)" or
         not appearance.get("light", {}).get("fits") or not appearance.get("dark", {}).get("fits")):
         failures.append("native appearance and basic theme validation")
+    modes = RESULTS.get("performance_identity", {})
+    if (modes.get("defaultPreload") is not False or modes.get("defaultReserve") != 1 or
+        modes.get("balanced") != [False,2] or modes.get("performance") != [True,3] or
+        modes.get("economy") != [False,1] or not modes.get("processBrand") or not modes.get("menu") or
+        "bloquear" not in (modes.get("lockLabel") or "")):
+        failures.append("8.4 performance defaults, live modes and native access/identity menu")
     identity = direct.get("browser", {})
     if (identity.get("appName", "").lower() != "aira" or
             identity.get("appID") != "{eb8d92e2-8799-4916-9c83-972ee80dac4e}"):
