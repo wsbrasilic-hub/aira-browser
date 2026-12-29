@@ -235,10 +235,48 @@ def main():
                 values = browser.script("""
                     const d=Services.prefs.getDefaultBranch("");
                     return {defaultPreload:d.getBoolPref("browser.newtab.preload"),
-                      defaultReserve:d.getIntPref("dom.ipc.processPrelaunch.fission.number"),
-                      menu:!!document.getElementById("aira-add-user") && !!document.getElementById("aira-change-password") && !!document.getElementById("aira-reset-user"),
-                      lockLabel:document.getElementById("appMenu-quit-button2")?.getAttribute("label")};
+                      defaultReserve:d.getIntPref("dom.ipc.processPrelaunch.fission.number")};
                 """)
+                # Upstream appmenu-viewcache.inc.xhtml is an HTML template.
+                # The native view is lazily inserted by PanelMultiView; looking
+                # up buttons in the document before showing it gives null.
+                # Exercise the real menu, not the inert template or a static
+                # surrogate. Verify actual command bindings without executing
+                # any account or quit action in the test session.
+                menu_button = browser.cmd("POST", "/element", {"using":"css selector","value":"#PanelUI-menu-button"})
+                browser.cmd("POST", "/element/" + menu_button["element-6066-11e4-a52e-4f735466cecf"] + "/click", {})
+                try:
+                    for _ in range(60):
+                        menu = browser.script("""
+                            const panel=document.getElementById("appMenu-popup");
+                            if(panel.state!=="open") return {popupState:panel.state,menu:false,lockLabel:null};
+                            const view=document.getElementById("appMenu-mainView");
+                            if(!view?.isConnected) return {popupState:panel.state,menu:false,lockLabel:null};
+                            const ids=["aira-add-user","aira-change-password","aira-reset-user"];
+                            const actions=ids.map(id=>{
+                              const el=view.querySelector("#"+id);
+                              const command=el?.getAttribute("command");
+                              return {id,command:command||null,live:!!el?.isConnected,
+                                available:!!el && el.getClientRects().length>0 &&
+                                  getComputedStyle(el).visibility==="visible" &&
+                                  !el.disabled && !el.hidden,
+                                commandExists:command==="cmd_"+id && !!document.getElementById(command)};
+                            });
+                            const lock=view.querySelector("#appMenu-quit-button2");
+                            return {popupState:panel.state,actions,
+                              menu:actions.every(a=>a.live && a.available && a.commandExists),
+                              lockLabel:lock?.isConnected && lock.getClientRects().length>0 &&
+                                !lock.hidden && !lock.disabled && lock.getAttribute("command")==="cmd_quitApplication" &&
+                                !!document.getElementById("cmd_quitApplication") ? lock.getAttribute("label") : null};
+                        """)
+                        values.update(menu)
+                        if values.get("menu") and values.get("lockLabel"): break
+                        time.sleep(.25)
+                finally:
+                    browser.script('document.getElementById("appMenu-popup").hidePopup();')
+                    for _ in range(40):
+                        if browser.script('return document.getElementById("appMenu-popup").state')=="closed": break
+                        time.sleep(.1)
                 browser.context("content");browser.url("about:aira")
                 for _ in range(24):
                     if browser.script('return document.documentElement.dataset.storage') == "ready": break
